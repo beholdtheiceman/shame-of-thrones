@@ -1,31 +1,21 @@
 "use client";
 
-import { Marker } from "react-leaflet";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 import { scoreBand } from "@sot/core";
 import type { ThroneDTO } from "@/lib/api";
+import { activate } from "./activate";
+import { layoutThrones, revealSelected, splitZoom, unproject } from "./cluster";
+import { castleIcon, throneIcon } from "./icons";
+import { castleLabel, throneLabel } from "./labels";
+import { useMapZoom } from "./useMapZoom";
 
-const SCORE_BAND_VAR: Record<string, string> = {
-  high: "var(--emerald)",
-  mid: "var(--brass)",
-  low: "var(--crimson)",
-  unrated: "var(--ink-faint)",
-};
+/** At this zoom and below, sprites are drawn at half size. */
+const SMALL_ZOOM = 11;
 
-function throneIcon(band: string, selected: boolean, status: ThroneDTO["status"]) {
-  const color = SCORE_BAND_VAR[band];
-  const size = selected ? 22 : 16;
-  // The visible marker stays small, but the tappable box is expanded so finger
-  // taps on touch devices land reliably (a 16px target is too small for a thumb).
-  const hit = 34;
-  const dashed = status === "rumored" ? "border-style:dashed;" : "";
-  return L.divIcon({
-    className: "",
-    iconSize: [hit, hit],
-    iconAnchor: [hit / 2, hit / 2],
-    html: `<span style="display:flex;align-items:center;justify-content:center;width:${hit}px;height:${hit}px;"><span style="display:block;width:${size}px;height:${size}px;background:${color};border:2px solid var(--vellum-line);${dashed}box-shadow:2px 2px 0 0 rgba(0,0,0,0.5)${selected ? ",0 0 0 2px var(--brass)" : ""};"></span></span>`,
-  });
-}
+/** Room left around a castle's thrones when zooming in to them. */
+const FIT_PADDING = 60;
 
 export interface ThroneLayerProps {
   thrones: ThroneDTO[];
@@ -33,20 +23,112 @@ export interface ThroneLayerProps {
   onSelectThrone: (id: string) => void;
 }
 
-/** Every throne on the map. Draws in Leaflet's markerPane (z 600). */
+/** A marker whose position and handlers only change when its data does, so
+ * Leaflet leaves it alone on unrelated re-renders. */
+const Piece = memo(function Piece<A>({
+  lat,
+  lng,
+  icon,
+  title,
+  zIndexOffset,
+  arg,
+  onActivate,
+}: {
+  lat: number;
+  lng: number;
+  icon: L.DivIcon;
+  title: string;
+  zIndexOffset: number;
+  arg: A;
+  onActivate: (arg: A) => void;
+}) {
+  const position = useMemo<[number, number]>(() => [lat, lng], [lat, lng]);
+  const handlers = useMemo(() => activate(() => onActivate(arg)), [arg, onActivate]);
+  return (
+    <Marker
+      position={position}
+      icon={icon}
+      title={title}
+      zIndexOffset={zIndexOffset}
+      eventHandlers={handlers}
+    />
+  );
+});
+
+/** Every throne on the map, grouped into castles where they would overlap.
+ * Draws in Leaflet's markerPane (z 600). */
 export function ThroneLayer({ thrones, selectedThroneId, onSelectThrone }: ThroneLayerProps) {
+  const map = useMap();
+  const { zoom, unclusterZoom } = useMapZoom();
+
+  const selectRef = useRef(onSelectThrone);
+  useEffect(() => {
+    selectRef.current = onSelectThrone;
+  });
+  const select = useCallback((id: string) => selectRef.current(id), []);
+
+  const zoomTo = useCallback(
+    (members: ThroneDTO[]) => {
+      const bounds = L.latLngBounds(members.map((t) => [t.lat, t.lng]));
+      const split = splitZoom(members, zoom, unclusterZoom);
+      const fit = map.getBoundsZoom(bounds, false, L.point(FIT_PADDING * 2, FIT_PADDING * 2));
+      const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // The castle is about to vanish; don't let keyboard focus go with it.
+      if (map.getContainer().contains(document.activeElement)) map.getContainer().focus();
+      map.setView(bounds.getCenter(), Math.max(split, Math.min(fit, unclusterZoom)), { animate });
+    },
+    [map, zoom, unclusterZoom]
+  );
+
+  const groups = useMemo(() => {
+    const layout = layoutThrones(thrones, zoom, unclusterZoom);
+    return revealSelected(layout, selectedThroneId, zoom);
+  }, [thrones, selectedThroneId, zoom, unclusterZoom]);
+
+  const small = zoom <= SMALL_ZOOM;
+
   return (
     <>
-      {thrones.map((t) => (
-        <Marker
-          key={t.id}
-          position={[t.lat, t.lng]}
-          icon={throneIcon(scoreBand(t.score), t.id === selectedThroneId, t.status)}
-          title={t.name}
-          alt={t.name}
-          eventHandlers={{ click: () => onSelectThrone(t.id) }}
-        />
-      ))}
+      {groups.map((group) => {
+        const [lat, lng] = unproject(group, zoom);
+        const [first] = group.members;
+        if (group.members.length > 1) {
+          const label = castleLabel(group.members.length);
+          return (
+            <Piece
+              key={`castle:${first.id}:${group.members.length}`}
+              lat={lat}
+              lng={lng}
+              icon={castleIcon({
+                count: group.members.length,
+                rated: group.members.some((t) => scoreBand(t.score) !== "unrated"),
+                small,
+                label,
+              })}
+              title={label}
+              zIndexOffset={0}
+              arg={group.members}
+              onActivate={zoomTo as (arg: unknown) => void}
+            />
+          );
+        }
+        const selected = first.id === selectedThroneId;
+        const band = scoreBand(first.score);
+        const rumored = first.status === "rumored";
+        const label = throneLabel(first.name, band, rumored, selected);
+        return (
+          <Piece
+            key={first.id}
+            lat={lat}
+            lng={lng}
+            icon={throneIcon({ band, rumored, selected, small, label })}
+            title={label}
+            zIndexOffset={selected ? 10000 : 0}
+            arg={first.id}
+            onActivate={select as (arg: unknown) => void}
+          />
+        );
+      })}
     </>
   );
 }

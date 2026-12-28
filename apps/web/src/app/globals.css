@@ -269,3 +269,130 @@ body {
 .banner-art-obsidian {
   background-image: linear-gradient(160deg, rgba(20,20,28,0.85), rgba(80,80,110,0.35));
 }
+
+/* map pieces */
+.sot-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sot-marker:focus-visible {
+  outline: 3px solid var(--brass-strong) !important;
+  box-shadow: 0 0 0 6px var(--vellum-line);
+}
+.sot-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sot-sprite {
+  display: block;
+  max-width: none !important;
+  image-rendering: pixelated;
+}
+.sot-throne,
+.sot-castle,
+.sot-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sot-art {
+  position: relative;
+  display: block;
+}
+.sot-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -2px;
+  background: var(--vellum-line);
+}
+.sot-badge-high {
+  fill: var(--brass-strong);
+}
+.sot-badge-mid {
+  fill: var(--ink);
+}
+/* Provisional: dashed frame and a faded throne. */
+.sot-rumored {
+  width: 36px;
+  height: 42px;
+  border: 2px dashed var(--ink);
+  background: rgba(10, 12, 24, 0.45);
+}
+.sot-rumored .sot-art {
+  opacity: 0.55;
+}
+.sot-selected {
+  box-sizing: border-box;
+  width: 66px;
+  height: 74px;
+  border: 3px solid var(--brass-strong);
+  outline: 2px solid var(--vellum-line);
+  background: rgba(10, 12, 24, 0.72);
+}
+.sot-selected.sot-rumored {
+  border-style: dashed;
+}
+.sot-castle {
+  flex-direction: column;
+}
+.sot-count {
+  position: relative;
+  min-width: 22px;
+  margin-top: -3px;
+  padding: 1px 3px 2px;
+  background: var(--vellum-line);
+  color: var(--brass-strong);
+  font-family: var(--font-vt323), monospace;
+  font-size: 18px;
+  line-height: 0.9;
+  text-align: center;
+}
+
+/* Territory. Classes rather than SVG attributes, so theme variables apply. */
+.sot-house-flush {
+  --sot-house: var(--house-flush);
+}
+.sot-house-bidet {
+  --sot-house: var(--house-bidet);
+}
+.sot-house-plunger {
+  --sot-house: var(--house-plunger);
+}
+.sot-house-porcelain {
+  --sot-house: var(--house-porcelain);
+}
+.sot-tint {
+  fill: var(--sot-house);
+  fill-opacity: 0.26;
+}
+.sot-wild {
+  fill: transparent;
+}
+.sot-edge,
+.sot-edge-dark,
+.sot-edge-wild,
+.sot-stripe-gold,
+.sot-stripe-red {
+  shape-rendering: crispEdges;
+}
+.sot-edge {
+  stroke: var(--sot-house);
+}
+.sot-edge-dark {
+  stroke: var(--vellum-line);
+}
+.sot-edge-wild {
+  stroke: var(--ink-soft);
+  stroke-opacity: 0.8;
+}
+.sot-stripe-gold {
+  stroke: var(--brass-strong);
+}
+.sot-stripe-red {
+  stroke: var(--crimson);
+}
