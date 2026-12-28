@@ -279,10 +279,13 @@ body {
 .ground-tiles canvas {
   image-rendering: pixelated;
 }
-/* Turns the pale street map into night: flip light and dark, then turn the
-   hues back round so parks stay green and water stays blue. */
+/* Turns the pale street map into night: flip light and dark, turn the hues
+   back round so parks stay green and water blue, and let the navy show through. */
 .ground-fallback {
-  filter: invert(1) hue-rotate(180deg) sepia(0.25) hue-rotate(175deg) saturate(1.5) brightness(0.85) contrast(0.85);
+  filter: invert(1) hue-rotate(180deg) saturate(1.2) opacity(0.55);
+}
+.leaflet-container.has-ground:has(.ground-fallback) {
+  background: #3b4d7c;
 }
 .ground-name {
   pointer-events: none;

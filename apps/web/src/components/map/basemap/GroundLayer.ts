@@ -32,7 +32,7 @@ interface Job {
  * Leaflet itself keeps them lined up with the thrones through every drag,
  * pinch and fly-to. Calls `onOutage` once if the map data can't be had. */
 export class GroundLayer extends L.GridLayer {
-  private worker: Worker | null = null;
+  private worker: Worker | null;
   private names: Names | null = null;
   private jobs = new Map<number, Job>();
   private ids = new WeakMap<HTMLElement, number>();
@@ -41,6 +41,8 @@ export class GroundLayer extends L.GridLayer {
   private failures = 0;
   private deadline?: ReturnType<typeof setTimeout>;
 
+  /** Throws where workers are missing. A layer is for one use: removing it
+   * from the map ends its worker. */
   constructor(private onOutage: () => void) {
     super({
       attribution: CREDITS,
@@ -53,14 +55,13 @@ export class GroundLayer extends L.GridLayer {
       // ...but not for every zoom level a fly-to passes through.
       updateWhenZooming: false,
     });
+    this.worker = new Worker(new URL("./ground.worker.ts", import.meta.url), { type: "module" });
+    this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data);
+    this.worker.onerror = () => this.fail();
     this.on("tileunload", ({ tile }: L.TileEvent) => this.forget(tile));
   }
 
   onAdd(map: L.Map): this {
-    // Throws where workers are missing; Basemap treats that as an outage.
-    this.worker = new Worker(new URL("./ground.worker.ts", import.meta.url), { type: "module" });
-    this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data);
-    this.worker.onerror = () => this.fail();
     this.deadline = setTimeout(() => this.fail(), FIRST_TILE_TIMEOUT);
     this.names = new Names(map);
     window.addEventListener("online", this.retryAll);

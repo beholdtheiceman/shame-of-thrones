@@ -25,15 +25,16 @@ export function Basemap() {
       return () => window.removeEventListener("online", retry);
     }
     let live = true;
-    const ground = new GroundLayer(() => live && setOutage(true));
+    const giveUp = () => live && setOutage(true);
+    let ground: GroundLayer | null = null;
     try {
-      ground.addTo(map);
+      ground = new GroundLayer(giveUp).addTo(map);
     } catch {
-      queueMicrotask(() => live && setOutage(true));
+      queueMicrotask(giveUp);
     }
     return () => {
       live = false;
-      ground.remove();
+      ground?.remove();
     };
   }, [map, outage]);
 
