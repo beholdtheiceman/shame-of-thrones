@@ -14,7 +14,7 @@ const way = (kind: WayKind, part: number[]): Shape<WayKind> => {
     ramp: false,
   };
 };
-const scene = (over: Partial<Scene>): Scene => ({ areas: [], ways: [], buildings: [], places: [], ...over });
+const scene = (over: Partial<Scene>): Scene => ({ areas: [], ways: [], buildings: [], places: [], streets: [], ...over });
 const square = (x: number, y: number, size: number) => [x, y, x + size, y, x + size, y + size, x, y + size];
 
 describe("readTile", () => {

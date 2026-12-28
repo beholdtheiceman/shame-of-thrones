@@ -412,6 +412,9 @@ body {
 .leaflet-container.has-ground {
   background: #2c3753;
 }
+.ground-tiles {
+  transition: opacity 0.3s;
+}
 .ground-tiles canvas {
   image-rendering: pixelated;
 }
@@ -438,6 +441,22 @@ body {
     1px 0 #0a0c18, -1px 0 #0a0c18, 0 1px #0a0c18, 0 -1px #0a0c18,
     1px 1px #0a0c18, -1px -1px #0a0c18, 1px -1px #0a0c18, -1px 1px #0a0c18,
     2px 2px #0a0c18;
+}
+.ground-park span {
+  color: #a5dcb4;
+}
+/* Streets speak more softly than neighborhoods. */
+.ground-street span {
+  letter-spacing: 0;
+  text-transform: none;
+  color: #ddd6bd;
+  text-shadow:
+    1px 0 #0a0c18, -1px 0 #0a0c18, 0 1px #0a0c18, 0 -1px #0a0c18,
+    1px 1px #0a0c18, -1px -1px #0a0c18, 1px -1px #0a0c18, -1px 1px #0a0c18;
+}
+/* A quarter turn exactly, so the pixels stay square. */
+.ground-steep span {
+  transform: translate(-50%, -50%) rotate(-90deg);
 }
 .has-ground .leaflet-control-attribution {
   margin: 0;
