@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { THRONE_CATEGORY_LABEL } from "@sot/core";
+import { PixelImg } from "@/components/PixelImg";
 import { useCopy } from "@/lib/copy";
 import { useStore } from "@/lib/store";
 import { useEscape } from "@/lib/useEscape";
@@ -32,13 +33,16 @@ export function AddThroneToggle({
     <button
       type="button"
       onClick={onToggle}
-      className="pixel-chip pointer-events-auto px-3.5 py-2 font-mono text-[14px] uppercase tracking-wide"
-      style={{
-        background: addMode ? "var(--crimson)" : "var(--vellum-raised)",
-        color: addMode ? "var(--on-brass)" : "var(--ink-soft)",
-      }}
+      aria-pressed={addMode}
+      aria-label={addMode ? "Cancel" : t("chartThrone")}
+      className="pixel-tool pointer-events-auto flex w-[62px] shrink-0 flex-col items-center justify-center gap-1 font-mono text-[17px] leading-none text-ink"
     >
-      {addMode ? "Tap the map to place a pin ✕" : t("chartThrone")}
+      {addMode ? (
+        <span aria-hidden="true" className="text-[22px] leading-none text-crimson-strong">✕</span>
+      ) : (
+        <PixelImg src="/sprites/ic-plus-on.png" w={9} h={9} />
+      )}
+      {addMode ? "Cancel" : t("chartShort")}
     </button>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { MapContainer, useMap, useMapEvents } from "react-leaflet";
+import { AttributionControl, MapContainer, useMap, useMapEvents } from "react-leaflet";
 import { REALM_CENTER, REALM_ZOOM, type FiefControl } from "@sot/core";
 import type { ThroneDTO } from "@/lib/api";
 import { Basemap } from "@/components/map/Basemap";
@@ -63,8 +63,11 @@ export default function RealmMap({
       zoom={REALM_ZOOM}
       scrollWheelZoom
       zoomControl={false}
+      attributionControl={false}
       className="h-full w-full"
     >
+      {/* Top corner: the bottom of the map belongs to the buttons. */}
+      <AttributionControl position="topright" prefix={false} />
       <Basemap />
       <FiefLayer thrones={thrones} fiefs={fiefs} addMode={addMode} onSelectFief={onSelectFief} />
       <ThroneLayer

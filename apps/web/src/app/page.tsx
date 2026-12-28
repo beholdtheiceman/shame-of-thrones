@@ -5,11 +5,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AddThroneForm, AddThroneToggle } from "@/components/AddThroneFlow";
 import { AgeGate } from "@/components/AgeGate";
 import { FiefCard } from "@/components/FiefCard";
+import { HouseBar } from "@/components/HouseBar";
 import { Ledger } from "@/components/Ledger";
 import { NearestWorthyButton } from "@/components/NearestWorthyButton";
 import { NotificationInbox } from "@/components/NotificationInbox";
 import { Onboarding } from "@/components/Onboarding";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { PixelImg } from "@/components/PixelImg";
 import { PlainSpeechToggle } from "@/components/PlainSpeechToggle";
 import { ProfilePanel } from "@/components/ProfilePanel";
 import { SignInGate } from "@/components/SignInGate";
@@ -19,6 +21,8 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { ThroneSheet } from "@/components/ThroneSheet";
 import { HOUSE_BY_ID, REALM_NAME } from "@sot/core";
 import { fiefCenter } from "@sot/core";
+import { SHIELD_SPRITE } from "@/components/map/sprites";
+import { useCopy } from "@/lib/copy";
 import { useEscape } from "@/lib/useEscape";
 import { useStore } from "@/lib/store";
 
@@ -33,6 +37,7 @@ const RealmMap = dynamic(() => import("@/components/RealmMap"), {
 
 export default function Home() {
   const { state } = useStore();
+  const t = useCopy();
   const [activeTab, setActiveTab] = useState<TabId>("realm");
   const [selectedThroneId, setSelectedThroneId] = useState<string | null>(null);
   const [selectedFiefId, setSelectedFiefId] = useState<string | null>(null);
@@ -45,7 +50,7 @@ export default function Home() {
   const thrones = state.realm?.thrones ?? [];
 
   const selectedThrone = useMemo(
-    () => thrones.find((t) => t.id === selectedThroneId) ?? null,
+    () => thrones.find((x) => x.id === selectedThroneId) ?? null,
     [thrones, selectedThroneId]
   );
   const selectedFief = useMemo(
@@ -62,16 +67,13 @@ export default function Home() {
   const house = state.profile ? HOUSE_BY_ID[state.profile.houseId] : null;
 
   return (
-    <div className="stone-wall flex h-dvh flex-col">
-      <header className="flex items-center justify-between border-b-4 border-vellum-line bg-vellum-raised px-4 py-3">
-        <div className="flex items-center gap-2.5">
-          <span className="pixel-gem" />
-          <div>
-            <h1 className="font-display text-[9px] leading-tight text-brass">Shame of Thrones</h1>
-            <p className="mt-1 font-mono text-[15px] leading-none text-ink-soft">{REALM_NAME}</p>
-          </div>
+    <div className="stone-wall flex h-dvh flex-col overflow-hidden">
+      <header className="flex h-[60px] shrink-0 items-center justify-between border-b-4 border-vellum-line bg-vellum-raised pl-3.5 pr-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-[9px] leading-none text-brass min-[420px]:text-[11px]">Shame of Thrones</h1>
+          <p className="mt-1.5 truncate font-mono text-[17px] leading-none text-ink-soft">{REALM_NAME}</p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <PlainSpeechToggle />
           <ThemeToggle />
           <NotificationInbox onOpenFief={(fiefId) => {
@@ -81,21 +83,33 @@ export default function Home() {
             setFlyTarget(fiefCenter(fiefId));
           }} />
           {house && (
-            <span
-              className="pixel-chip block h-7 w-7"
-              style={{ background: house.colorVar }}
+            <button
+              type="button"
+              onClick={() => { setActiveTab("ranks"); setSelectedFiefId(null); }}
+              aria-label={`${house.name}: your profile`}
               title={house.name}
-              role="img"
-              aria-label={house.name}
-            />
+              className="pixel-chip flex h-11 w-11 items-center justify-center bg-vellum"
+            >
+              <PixelImg {...SHIELD_SPRITE[house.id]} />
+            </button>
           )}
         </div>
       </header>
+
+      {activeTab === "realm" && (
+        <HouseBar
+          fiefs={state.realm?.fiefs ?? []}
+          onOpen={() => { setActiveTab("standings"); setSelectedFiefId(null); }}
+        />
+      )}
 
       <main className="relative min-h-0 flex-1">
         <OfflineBanner />
         {activeTab === "realm" && (
           <div className="relative h-full w-full">
+            {/* isolate: Leaflet stacks its panes up to z-index 1000, which would
+                otherwise draw territory over the buttons that float on the map. */}
+            <div className="isolate h-full w-full">
             <RealmMap
               thrones={thrones}
               fiefs={state.realm?.fiefs ?? []}
@@ -116,26 +130,33 @@ export default function Home() {
               }}
               flyTarget={flyTarget}
             />
-
-            <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
-              <AddThroneToggle
-                addMode={addMode}
-                onToggle={() => {
-                  if (state.authStatus === "anonymous") {
-                    setShowAddSignInGate(true);
-                    return;
-                  }
-                  setAddMode((v) => !v);
-                }}
-              />
             </div>
 
+            {addMode && (
+              <p
+                role="status"
+                className="pixel-chip pointer-events-none absolute inset-x-3 top-9 bg-vellum-raised px-3 py-2 text-center font-mono text-[18px] leading-tight text-ink"
+              >
+                {t("placePin")}
+              </p>
+            )}
+
             {!selectedFiefId && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+              <div className="pointer-events-none absolute inset-x-3 bottom-4 flex items-stretch gap-2.5">
                 <NearestWorthyButton
                   onFound={(id, coords) => {
                     setSelectedThroneId(id);
                     setFlyTarget(coords);
+                  }}
+                />
+                <AddThroneToggle
+                  addMode={addMode}
+                  onToggle={() => {
+                    if (state.authStatus === "anonymous") {
+                      setShowAddSignInGate(true);
+                      return;
+                    }
+                    setAddMode((v) => !v);
                   }}
                 />
               </div>

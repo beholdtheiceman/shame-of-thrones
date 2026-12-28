@@ -25,7 +25,7 @@ export function NotificationInbox({ onOpenFief }: { onOpenFief: (fiefId: string)
         aria-label={t("notificationBell")}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="pixel-chip relative flex h-8 w-8 items-center justify-center bg-vellum text-ink-soft"
+        className="pixel-chip relative flex h-11 w-11 items-center justify-center bg-vellum text-ink-soft"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current stroke-2">
           <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 8H3c0-1 3-1 3-8Z" />

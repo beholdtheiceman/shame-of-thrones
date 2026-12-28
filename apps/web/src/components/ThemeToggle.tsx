@@ -19,7 +19,7 @@ export function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label="Toggle Torchlit / Moonlit"
-      className="pixel-chip flex h-8 w-8 items-center justify-center bg-vellum text-sm text-ink-soft"
+      className="pixel-chip flex h-11 w-11 items-center justify-center bg-vellum text-sm text-ink-soft"
     >
       <span aria-hidden="true">🔥</span>
     </button>

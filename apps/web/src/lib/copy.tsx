@@ -7,8 +7,10 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
  * hardcoded strings byte-for-byte. */
 export const COPY = {
   sitHere: { themed: "Sit Here", plain: "Rate this restroom" },
-  chartThrone: { themed: "+ Chart a Throne", plain: "+ Add a restroom" },
-  nearestWorthy: { themed: "⚔️ Nearest Worthy Throne", plain: "Find the nearest good restroom" },
+  chartThrone: { themed: "Chart a Throne", plain: "Add a restroom" },
+  chartShort: { themed: "Chart", plain: "Add" },
+  placePin: { themed: "Tap the map to place your throne", plain: "Tap the map where the restroom is" },
+  nearestWorthy: { themed: "Nearest Worthy Throne", plain: "Find the nearest good restroom" },
   confirmThrone: { themed: "Confirm this throne is real (+3 Influence)", plain: "Confirm this restroom exists (+3 points)" },
   rumored: { themed: "Rumored", plain: "Unverified" },
   verifiedChip: { themed: "✓ Verified", plain: "✓ Verified" },

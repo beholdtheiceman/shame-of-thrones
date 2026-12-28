@@ -66,24 +66,23 @@ export function NearestWorthyButton({
   }
 
   return (
-    <div className="pointer-events-auto flex flex-col items-center gap-2">
+    <div className="relative min-w-0 flex-1">
+      {notice && (
+        <p
+          role="status"
+          className="pixel-chip pointer-events-auto absolute inset-x-0 bottom-full mb-2.5 bg-vellum-raised px-2.5 py-1.5 text-center font-mono text-[16px] leading-tight text-ink"
+        >
+          {notice}
+        </p>
+      )}
       <button
         type="button"
         onClick={handleClick}
         disabled={busy}
-        className="pixel-btn px-5 py-3 font-display text-[10px] tracking-wide"
+        className="pixel-btn pointer-events-auto h-full min-h-[54px] w-full px-3 py-2 font-display text-[11px] leading-relaxed"
       >
-        {busy ? (
-          "Scouting…"
-        ) : (
-          t("nearestWorthy")
-        )}
+        {busy ? "Scouting…" : t("nearestWorthy")}
       </button>
-      {notice && (
-        <p className="pixel-chip max-w-[220px] bg-vellum-raised px-2.5 py-1 text-center font-mono text-[13px] text-ink-faint">
-          {notice}
-        </p>
-      )}
     </div>
   );
 }

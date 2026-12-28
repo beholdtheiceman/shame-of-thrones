@@ -1,12 +1,14 @@
 "use client";
 
+import { PixelImg } from "@/components/PixelImg";
+
 export type TabId = "realm" | "ledger" | "ranks" | "standings";
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "realm", label: "Realm" },
-  { id: "ledger", label: "Ledger" },
-  { id: "ranks", label: "Ranks" },
-  { id: "standings", label: "Standings" },
+const TABS: { id: TabId; label: string; w: number; h: number }[] = [
+  { id: "realm", label: "Realm", w: 9, h: 8 },
+  { id: "ledger", label: "Ledger", w: 9, h: 8 },
+  { id: "ranks", label: "Ranks", w: 9, h: 7 },
+  { id: "standings", label: "Standings", w: 9, h: 7 },
 ];
 
 export function TabBar({
@@ -17,24 +19,31 @@ export function TabBar({
   onChange: (tab: TabId) => void;
 }) {
   return (
-    <nav className="flex justify-around border-t-4 border-vellum-line bg-vellum-raised py-2.5">
-      {TABS.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          onClick={() => onChange(t.id)}
-          className="flex flex-col items-center gap-1.5 px-4 py-1"
-        >
-          <span className="h-1.5 w-1.5" style={{ background: active === t.id ? "var(--brass)" : "transparent" }} />
-          <span
-            className={`font-mono text-[14px] uppercase tracking-wide ${
-              active === t.id ? "text-brass" : "text-ink-faint"
-            }`}
+    <nav
+      aria-label="Main"
+      className="grid shrink-0 grid-cols-4 border-t-4 border-vellum-line bg-vellum-raised pb-[env(safe-area-inset-bottom)]"
+    >
+      {TABS.map((t) => {
+        const on = active === t.id;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => onChange(t.id)}
+            aria-current={on ? "page" : undefined}
+            className={`flex h-16 flex-col items-center justify-center gap-1.5 ${on ? "bg-vellum" : ""}`}
           >
-            {t.label}
-          </span>
-        </button>
-      ))}
+            <span className="flex h-4 items-end">
+              <PixelImg src={`/sprites/ic-${t.id}-${on ? "on" : "off"}.png`} w={t.w} h={t.h} />
+            </span>
+            <span
+              className={`font-mono text-[17px] leading-none ${on ? "text-brass-strong" : "text-ink-soft"}`}
+            >
+              {t.label}
+            </span>
+          </button>
+        );
+      })}
     </nav>
   );
 }
