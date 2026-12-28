@@ -7,10 +7,45 @@ const VECTOR_CACHE = "sot-vector-v1";
 const VECTOR_CAP = 400;
 const TILEJSON_CACHE = "sot-tilejson-v1";
 const TILEJSON_PATIENCE = 4000;
-const CACHES = [TILE_CACHE, VECTOR_CACHE, TILEJSON_CACHE, SHELL_CACHE];
+// Thrones, banners and tab icons. Fetched up front so the map is whole offline
+// from the first visit. A test keeps this list equal to public/sprites.
+const SPRITE_CACHE = "sot-sprites-v1";
+const SPRITES = [
+  "/sprites/banner-bidet.png",
+  "/sprites/banner-flush.png",
+  "/sprites/banner-plunger.png",
+  "/sprites/banner-porcelain.png",
+  "/sprites/ic-ledger-off.png",
+  "/sprites/ic-ledger-on.png",
+  "/sprites/ic-plus-on.png",
+  "/sprites/ic-ranks-off.png",
+  "/sprites/ic-ranks-on.png",
+  "/sprites/ic-realm-off.png",
+  "/sprites/ic-realm-on.png",
+  "/sprites/ic-standings-off.png",
+  "/sprites/ic-standings-on.png",
+  "/sprites/keep-stone.png",
+  "/sprites/keep.png",
+  "/sprites/shield-bidet.png",
+  "/sprites/shield-flush.png",
+  "/sprites/shield-plunger.png",
+  "/sprites/shield-porcelain.png",
+  "/sprites/throne-high.png",
+  "/sprites/throne-low.png",
+  "/sprites/throne-mid.png",
+  "/sprites/throne-unrated.png",
+  "/sprites/you.png",
+];
+const CACHES = [TILE_CACHE, VECTOR_CACHE, TILEJSON_CACHE, SPRITE_CACHE, SHELL_CACHE];
 
-self.addEventListener("install", () => {
+self.addEventListener("install", (event) => {
   self.skipWaiting();
+  // Best effort: one missing sprite must not stop the worker from installing.
+  event.waitUntil(
+    caches.open(SPRITE_CACHE).then((cache) =>
+      Promise.allSettled(SPRITES.map((url) => cache.add(new Request(url, { cache: "reload" }))))
+    )
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -109,6 +144,25 @@ self.addEventListener("fetch", (event) => {
 
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return; // freshness is app-controlled
+
+  // Sprites keep their names across deploys: answer from cache at once and
+  // refresh behind the scenes, so redrawn art shows up on the next visit.
+  if (url.pathname.startsWith("/sprites/")) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(SPRITE_CACHE);
+        const hit = await cache.match(event.request);
+        const fresh = fetch(event.request).then(async (res) => {
+          if (res.ok) await cache.put(event.request, res.clone());
+          return res;
+        });
+        if (!hit) return fresh;
+        event.waitUntil(fresh.catch(() => {}));
+        return hit;
+      })()
+    );
+    return;
+  }
 
   // Hashed build assets: cache-first.
   if (url.pathname.startsWith("/_next/static/")) {

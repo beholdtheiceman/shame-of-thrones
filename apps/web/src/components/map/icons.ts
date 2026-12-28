@@ -79,7 +79,7 @@ export function castleIcon(opts: {
   const { count, rated, small, label } = opts;
   const scale = small ? SPRITE_SCALE - 1 : SPRITE_SCALE;
   return cached(
-    `k|${count}|${rated}|${small}`,
+    `k|${count}|${rated}|${small}|${label}`,
     TAP,
     TAP + 2,
     () =>

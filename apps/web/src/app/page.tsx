@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddThroneForm, AddThroneToggle } from "@/components/AddThroneFlow";
 import { AgeGate } from "@/components/AgeGate";
 import { FiefCard } from "@/components/FiefCard";
@@ -22,6 +22,7 @@ import { ThroneSheet } from "@/components/ThroneSheet";
 import { HOUSE_BY_ID, REALM_NAME } from "@sot/core";
 import { fiefCenter } from "@sot/core";
 import { SHIELD_SPRITE } from "@/components/map/sprites";
+import type { FlyTarget } from "@/components/RealmMap";
 import { useCopy } from "@/lib/copy";
 import { useEscape } from "@/lib/useEscape";
 import { useStore } from "@/lib/store";
@@ -35,6 +36,10 @@ const RealmMap = dynamic(() => import("@/components/RealmMap"), {
   ),
 });
 
+/** A whole fief fits a phone at 14; 17 is close enough to walk to a throne. */
+const FIEF_ZOOM = 14;
+const THRONE_ZOOM = 17;
+
 export default function Home() {
   const { state } = useStore();
   const t = useCopy();
@@ -45,7 +50,8 @@ export default function Home() {
   const [pendingCoords, setPendingCoords] = useState<{ lat: number; lng: number } | null>(
     null
   );
-  const [flyTarget, setFlyTarget] = useState<[number, number] | null>(null);
+  const [flyTarget, setFlyTarget] = useState<FlyTarget | null>(null);
+  const onFlown = useCallback(() => setFlyTarget(null), []);
   const [showAddSignInGate, setShowAddSignInGate] = useState(false);
   const thrones = state.realm?.thrones ?? [];
 
@@ -68,7 +74,7 @@ export default function Home() {
 
   return (
     <div className="stone-wall flex h-dvh flex-col overflow-hidden">
-      <header className="flex h-[60px] shrink-0 items-center justify-between border-b-4 border-vellum-line bg-vellum-raised pl-3.5 pr-3">
+      <header className="flex min-h-[60px] shrink-0 items-center justify-between border-b-4 border-vellum-line bg-vellum-raised pl-3.5 pr-3">
         <div className="min-w-0">
           <h1 className="font-display text-[8px] leading-[1.3] text-brass min-[350px]:whitespace-nowrap min-[380px]:text-[9px] min-[420px]:text-[11px]">Shame of Thrones</h1>
           <p className="mt-1.5 truncate font-mono text-[17px] leading-none text-ink-soft">{REALM_NAME}</p>
@@ -80,7 +86,7 @@ export default function Home() {
             setActiveTab("realm");
             setSelectedThroneId(null);
             setSelectedFiefId(fiefId);
-            setFlyTarget(fiefCenter(fiefId));
+            setFlyTarget({ center: fiefCenter(fiefId), zoom: FIEF_ZOOM });
           }} />
           {house && (
             <button
@@ -129,6 +135,7 @@ export default function Home() {
                 setAddMode(false);
               }}
               flyTarget={flyTarget}
+              onFlown={onFlown}
             />
             </div>
 
@@ -146,7 +153,7 @@ export default function Home() {
                 <NearestWorthyButton
                   onFound={(id, coords) => {
                     setSelectedThroneId(id);
-                    setFlyTarget(coords);
+                    setFlyTarget({ center: coords, zoom: THRONE_ZOOM });
                   }}
                 />
                 <AddThroneToggle

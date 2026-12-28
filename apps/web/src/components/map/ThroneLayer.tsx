@@ -5,6 +5,7 @@ import { Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 import { scoreBand } from "@sot/core";
 import type { ThroneDTO } from "@/lib/api";
+import { usePlainSpeech } from "@/lib/copy";
 import { activate } from "./activate";
 import { layoutThrones, revealSelected, splitZoom, unproject } from "./cluster";
 import { castleIcon, throneIcon } from "./icons";
@@ -20,6 +21,8 @@ const FIT_PADDING = 60;
 export interface ThroneLayerProps {
   thrones: ThroneDTO[];
   selectedThroneId: string | null;
+  /** Placing a new throne: lone thrones let the tap through to the map. */
+  addMode: boolean;
   onSelectThrone: (id: string) => void;
 }
 
@@ -31,6 +34,7 @@ const Piece = memo(function Piece<A>({
   icon,
   title,
   zIndexOffset,
+  inert = false,
   arg,
   onActivate,
 }: {
@@ -39,6 +43,7 @@ const Piece = memo(function Piece<A>({
   icon: L.DivIcon;
   title: string;
   zIndexOffset: number;
+  inert?: boolean;
   arg: A;
   onActivate: (arg: A) => void;
 }) {
@@ -50,6 +55,8 @@ const Piece = memo(function Piece<A>({
       icon={icon}
       title={title}
       zIndexOffset={zIndexOffset}
+      interactive={!inert}
+      keyboard={!inert}
       eventHandlers={handlers}
     />
   );
@@ -57,9 +64,10 @@ const Piece = memo(function Piece<A>({
 
 /** Every throne on the map, grouped into castles where they would overlap.
  * Draws in Leaflet's markerPane (z 600). */
-export function ThroneLayer({ thrones, selectedThroneId, onSelectThrone }: ThroneLayerProps) {
+export function ThroneLayer({ thrones, selectedThroneId, addMode, onSelectThrone }: ThroneLayerProps) {
   const map = useMap();
   const { zoom, unclusterZoom } = useMapZoom();
+  const { plain } = usePlainSpeech();
 
   const selectRef = useRef(onSelectThrone);
   useEffect(() => {
@@ -93,7 +101,7 @@ export function ThroneLayer({ thrones, selectedThroneId, onSelectThrone }: Thron
         const [lat, lng] = unproject(group, zoom);
         const [first] = group.members;
         if (group.members.length > 1) {
-          const label = castleLabel(group.members.length);
+          const label = castleLabel(group.members.length, plain);
           return (
             <Piece
               key={`castle:${first.id}:${group.members.length}`}
@@ -115,10 +123,11 @@ export function ThroneLayer({ thrones, selectedThroneId, onSelectThrone }: Thron
         const selected = first.id === selectedThroneId;
         const band = scoreBand(first.score);
         const rumored = first.status === "rumored";
-        const label = throneLabel(first.name, band, rumored, selected);
+        const label = throneLabel(first.name, band, rumored, selected, plain);
         return (
           <Piece
-            key={first.id}
+            key={`${first.id}:${addMode}`} // Leaflet reads `interactive` only on creation
+            inert={addMode}
             lat={lat}
             lng={lng}
             icon={throneIcon({ band, rumored, selected, small, label })}

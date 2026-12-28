@@ -9,7 +9,7 @@ export const COPY = {
   sitHere: { themed: "Sit Here", plain: "Rate this restroom" },
   chartThrone: { themed: "Chart a Throne", plain: "Add a restroom" },
   chartShort: { themed: "Chart", plain: "Add" },
-  placePin: { themed: "Tap the map to place your throne", plain: "Tap the map where the restroom is" },
+  placePin: { themed: "Tap the map to place your throne. Zoom in where it is crowded.", plain: "Tap the map where the restroom is. Zoom in where it is crowded." },
   nearestWorthy: { themed: "Nearest Worthy Throne", plain: "Find the nearest good restroom" },
   confirmThrone: { themed: "Confirm this throne is real (+3 Influence)", plain: "Confirm this restroom exists (+3 points)" },
   rumored: { themed: "Rumored", plain: "Unverified" },

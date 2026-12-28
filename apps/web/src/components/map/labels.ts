@@ -11,20 +11,21 @@ export function throneLabel(
   name: string,
   band: keyof typeof RATING,
   rumored: boolean,
-  selected: boolean
+  selected: boolean,
+  plain = false
 ): string {
   return [
     name,
     RATING[band],
-    rumored ? "rumored, not yet confirmed" : null,
+    rumored ? (plain ? "not yet confirmed" : "rumored, not yet confirmed") : null,
     selected ? "selected" : null,
   ]
     .filter(Boolean)
     .join(", ");
 }
 
-export const castleLabel = (count: number): string =>
-  `${count} ${count === 1 ? "throne" : "thrones"}, zoom in`;
+export const castleLabel = (count: number, plain = false): string =>
+  `${count} ${plain ? "restroom" : "throne"}${count === 1 ? "" : "s"}, zoom in`;
 
-export const bannerLabel = (houseName: string, contested: boolean): string =>
-  `${houseName} holds this fief${contested ? ", contested" : ""}`;
+export const bannerLabel = (houseName: string, contested: boolean, plain = false): string =>
+  `${houseName} ${plain ? "leads this area" : "holds this fief"}${contested ? ", contested" : ""}`;

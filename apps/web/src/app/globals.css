@@ -406,6 +406,23 @@ body {
   stroke: var(--crimson);
 }
 
+.sot-you {
+  pointer-events: none;
+}
+.sot-you img {
+  image-rendering: pixelated;
+}
+.sot-you span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px 2px;
+  background: #f6e9c8;
+  color: #0a0c18;
+  font: 400 15px/0.9 var(--font-mono);
+}
+
 /* basemap */
 /* Ground color shows for the instant before a tile arrives, so edges load as
    bare earth rather than a black hole. Same palette in both themes. */

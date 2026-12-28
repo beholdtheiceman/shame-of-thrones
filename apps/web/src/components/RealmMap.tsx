@@ -7,15 +7,41 @@ import type { ThroneDTO } from "@/lib/api";
 import { Basemap } from "@/components/map/Basemap";
 import { FiefLayer } from "@/components/map/FiefLayer";
 import { ThroneLayer } from "@/components/map/ThroneLayer";
+import { YouMarker } from "@/components/map/YouMarker";
 
-function FlyToController({ target }: { target: [number, number] | null }) {
+export interface FlyTarget {
+  center: [number, number];
+  zoom: number;
+}
+
+function FlyToController({ target, onFlown }: { target: FlyTarget | null; onFlown: () => void }) {
   const map = useMap();
   useEffect(() => {
     if (!target) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still) map.setView(target, 17, { animate: false });
-    else map.flyTo(target, 17, { duration: 0.8 });
-  }, [target, map]);
+    if (still) map.setView(target.center, target.zoom, { animate: false });
+    else map.flyTo(target.center, target.zoom, { duration: 0.8 });
+    onFlown(); // one trip per request, or coming back to this tab would repeat it
+  }, [target, map, onFlown]);
+  return null;
+}
+
+/** Where the map was left, so switching tabs doesn't lose your place. Lives as
+ * long as the page does; a reload starts back at the Realm's center. */
+let lastView: { center: [number, number]; zoom: number } | null = null;
+
+function RememberView() {
+  const map = useMap();
+  useEffect(() => {
+    const save = () => {
+      const { lat, lng } = map.getCenter();
+      lastView = { center: [lat, lng], zoom: map.getZoom() };
+    };
+    map.on("moveend", save);
+    return () => {
+      map.off("moveend", save);
+    };
+  }, [map]);
   return null;
 }
 
@@ -46,7 +72,9 @@ export interface RealmMapProps {
   onBackgroundClick: () => void;
   addMode: boolean;
   onMapClick: (lat: number, lng: number) => void;
-  flyTarget: [number, number] | null;
+  flyTarget: FlyTarget | null;
+  /** Must be stable (a state setter wrapped in useCallback). */
+  onFlown: () => void;
 }
 
 export default function RealmMap({
@@ -59,11 +87,12 @@ export default function RealmMap({
   addMode,
   onMapClick,
   flyTarget,
+  onFlown,
 }: RealmMapProps) {
   return (
     <MapContainer
-      center={REALM_CENTER}
-      zoom={REALM_ZOOM}
+      center={lastView?.center ?? REALM_CENTER}
+      zoom={lastView?.zoom ?? REALM_ZOOM}
       scrollWheelZoom
       zoomControl={false}
       attributionControl={false}
@@ -76,10 +105,13 @@ export default function RealmMap({
       <ThroneLayer
         thrones={thrones}
         selectedThroneId={selectedThroneId}
+        addMode={addMode}
         onSelectThrone={onSelectThrone}
       />
+      <YouMarker />
+      <RememberView />
       <ClickHandler addMode={addMode} onAddClick={onMapClick} onBackgroundClick={onBackgroundClick} />
-      <FlyToController target={flyTarget} />
+      <FlyToController target={flyTarget} onFlown={onFlown} />
     </MapContainer>
   );
 }

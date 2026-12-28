@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Marker, Polygon, Polyline, useMap } from "react-leaflet";
 import L from "leaflet";
 import { HOUSE_BY_ID, fiefBoundary, type FiefControl, type HouseId } from "@sot/core";
 import type { ThroneDTO } from "@/lib/api";
+import { usePlainSpeech } from "@/lib/copy";
 import { activate } from "./activate";
 import { layoutThrones, project, unproject } from "./cluster";
 import { SELECTED_SIZE, bannerIcon } from "./icons";
@@ -34,6 +35,10 @@ const STRIPE_MIN_RADIUS = 24;
 /** Fiefs smaller than this get one thin House border, so the tint still shows. */
 const THIN_EDGE_RADIUS = 20;
 
+/** How far past each screen edge territory is drawn, as a share of the screen.
+ * Leaflet's default 0.1 leaves bare land at the edge until a drag ends. */
+const OVERDRAW = 0.75;
+
 /** Borders are drawn whole: clipping would make the stripes crawl on pan. */
 const EDGE = { interactive: false, noClip: true, smoothFactor: 0, fill: false, opacity: 1 } as const;
 
@@ -42,8 +47,11 @@ const EDGE = { interactive: false, noClip: true, smoothFactor: 0, fill: false, o
 export function FiefLayer({ thrones, fiefs, addMode, onSelectFief }: FiefLayerProps) {
   const map = useMap();
   const { zoom, unclusterZoom } = useMapZoom();
+  const { plain } = usePlainSpeech();
 
   if (!map.getPane(BANNER_PANE)) map.createPane(BANNER_PANE).style.zIndex = "550";
+
+  const [renderer] = useState(() => L.svg({ padding: OVERDRAW }));
 
   const lands = useMemo(() => {
     const ids = new Set([...thrones.map((t) => t.fiefId), ...fiefs.map((f) => f.fiefId)]);
@@ -99,7 +107,7 @@ export function FiefLayer({ thrones, fiefs, addMode, onSelectFief }: FiefLayerPr
     }));
     return outlines.map((land) => {
       const spot = placeBanner(land.points, drawn, markers);
-      const label = bannerLabel(HOUSE_BY_ID[land.house].name, land.contested);
+      const label = bannerLabel(HOUSE_BY_ID[land.house].name, land.contested, plain);
       return {
         fiefId: land.fiefId,
         position: unproject(spot, zoom),
@@ -107,7 +115,7 @@ export function FiefLayer({ thrones, fiefs, addMode, onSelectFief }: FiefLayerPr
         label,
       };
     });
-  }, [outlines, thrones, zoom, unclusterZoom]);
+  }, [outlines, thrones, zoom, unclusterZoom, plain]);
 
   return (
     <>
@@ -117,6 +125,7 @@ export function FiefLayer({ thrones, fiefs, addMode, onSelectFief }: FiefLayerPr
           key={`fill:${land.fiefId}:${land.house}`}
           positions={land.ring}
           className={land.house ? `sot-tint sot-house-${land.house}` : "sot-wild"}
+          renderer={renderer}
           stroke={false}
           noClip
           smoothFactor={0}
@@ -134,6 +143,7 @@ export function FiefLayer({ thrones, fiefs, addMode, onSelectFief }: FiefLayerPr
       {unclaimedEdges.length > 0 && (
         <Polyline
           positions={unclaimedEdges}
+          renderer={renderer}
           {...EDGE}
           className="sot-edge-wild"
           weight={2}
@@ -146,6 +156,7 @@ export function FiefLayer({ thrones, fiefs, addMode, onSelectFief }: FiefLayerPr
         <Polygon
           key={`dark:${land.fiefId}`}
           positions={land.dark}
+          renderer={renderer}
           {...EDGE}
           className="sot-edge-dark"
           weight={2}
@@ -154,6 +165,7 @@ export function FiefLayer({ thrones, fiefs, addMode, onSelectFief }: FiefLayerPr
         <Polygon
           key={`house:${land.fiefId}:${land.house}:${land.thin}`}
           positions={land.colored}
+          renderer={renderer}
           {...EDGE}
           className={`sot-edge sot-house-${land.house}`}
           weight={land.thin ? 2 : 4}
@@ -164,7 +176,8 @@ export function FiefLayer({ thrones, fiefs, addMode, onSelectFief }: FiefLayerPr
               <Polygon
                 key={`gold:${land.fiefId}`}
                 positions={land.stripe}
-                {...EDGE}
+                renderer={renderer}
+          {...EDGE}
                 className="sot-stripe-gold"
                 weight={5}
                 lineJoin="miter"
@@ -172,7 +185,8 @@ export function FiefLayer({ thrones, fiefs, addMode, onSelectFief }: FiefLayerPr
               <Polygon
                 key={`red:${land.fiefId}`}
                 positions={land.stripe}
-                {...EDGE}
+                renderer={renderer}
+          {...EDGE}
                 className="sot-stripe-red"
                 weight={5}
                 dashArray="14 14"
