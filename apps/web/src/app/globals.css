@@ -405,3 +405,47 @@ body {
 .sot-stripe-red {
   stroke: var(--crimson);
 }
+
+/* basemap */
+/* Ground color shows for the instant before a tile arrives, so edges load as
+   bare earth rather than a black hole. Same palette in both themes. */
+.leaflet-container.has-ground {
+  background: #2c3753;
+}
+.ground-tiles canvas {
+  image-rendering: pixelated;
+}
+/* Turns the pale street map into night: flip light and dark, turn the hues
+   back round so parks stay green and water blue, and let the navy show through. */
+.ground-fallback {
+  filter: invert(1) hue-rotate(180deg) saturate(1.2) opacity(0.55);
+}
+.leaflet-container.has-ground:has(.ground-fallback) {
+  background: #3b4d7c;
+}
+.ground-name {
+  pointer-events: none;
+}
+.ground-name span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font: 400 16px/1 var(--font-mono);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #f6e9c8;
+  text-shadow:
+    1px 0 #0a0c18, -1px 0 #0a0c18, 0 1px #0a0c18, 0 -1px #0a0c18,
+    1px 1px #0a0c18, -1px -1px #0a0c18, 1px -1px #0a0c18, -1px 1px #0a0c18,
+    2px 2px #0a0c18;
+}
+.has-ground .leaflet-control-attribution {
+  margin: 0;
+  padding: 1px 6px 2px;
+  background: rgba(10, 12, 24, 0.85);
+  color: #b9ab84;
+  font: 400 14px/1.15 var(--font-mono);
+}
+.has-ground .leaflet-control-attribution a {
+  color: #d8c493;
+}

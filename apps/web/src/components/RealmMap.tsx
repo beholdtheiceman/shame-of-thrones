@@ -11,7 +11,10 @@ import { ThroneLayer } from "@/components/map/ThroneLayer";
 function FlyToController({ target }: { target: [number, number] | null }) {
   const map = useMap();
   useEffect(() => {
-    if (target) map.flyTo(target, 17, { duration: 0.8 });
+    if (!target) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) map.setView(target, 17, { animate: false });
+    else map.flyTo(target, 17, { duration: 0.8 });
   }, [target, map]);
   return null;
 }

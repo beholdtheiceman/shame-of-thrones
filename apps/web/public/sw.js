@@ -1,6 +1,13 @@
 const TILE_CACHE = "sot-tiles-v1";
 const SHELL_CACHE = "sot-shell-v1";
 const TILE_CAP = 1500;
+// Vector tiles each cover far more ground than an image tile and serve every
+// zoom from 14 up, so far fewer are needed.
+const VECTOR_CACHE = "sot-vector-v1";
+const VECTOR_CAP = 400;
+const TILEJSON_CACHE = "sot-tilejson-v1";
+const TILEJSON_PATIENCE = 4000;
+const CACHES = [TILE_CACHE, VECTOR_CACHE, TILEJSON_CACHE, SHELL_CACHE];
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -11,26 +18,42 @@ self.addEventListener("activate", (event) => {
     (async () => {
       const names = await caches.keys();
       await Promise.all(
-        names.filter((n) => n !== TILE_CACHE && n !== SHELL_CACHE).map((n) => caches.delete(n))
+        names.filter((n) => !CACHES.includes(n)).map((n) => caches.delete(n))
       );
       await self.clients.claim();
     })()
   );
 });
 
-let trimming = false;
-async function trimTiles() {
-  if (trimming) return; // fast pans schedule many trims; one at a time is enough
-  trimming = true;
+const trimming = new Set();
+async function trimTiles(name, cap) {
+  if (trimming.has(name)) return; // fast pans schedule many trims; one at a time is enough
+  trimming.add(name);
   try {
-    const cache = await caches.open(TILE_CACHE);
+    const cache = await caches.open(name);
     const keys = await cache.keys();
-    if (keys.length > TILE_CAP) {
-      await Promise.all(keys.slice(0, keys.length - TILE_CAP).map((k) => cache.delete(k)));
+    if (keys.length > cap) {
+      await Promise.all(keys.slice(0, keys.length - cap).map((k) => cache.delete(k)));
     }
   } finally {
-    trimming = false;
+    trimming.delete(name);
   }
+}
+
+// The TileJSON names the current, dated tile path, and old paths expire. So:
+// always ask the network, and use the saved copy only when offline or stuck.
+async function freshTileJson(event) {
+  const cache = await caches.open(TILEJSON_CACHE);
+  const saved = await cache.match(event.request);
+  const network = fetch(event.request).then(async (res) => {
+    if (res.ok) await cache.put(event.request, res.clone());
+    return res;
+  });
+  if (!saved) return network;
+  event.waitUntil(network.catch(() => {}));
+  const patience = new Promise((resolve) => setTimeout(resolve, TILEJSON_PATIENCE));
+  const res = await Promise.race([network.catch(() => null), patience]);
+  return res && res.ok ? res : saved;
 }
 
 self.addEventListener("fetch", (event) => {
@@ -50,11 +73,37 @@ self.addEventListener("fetch", (event) => {
         // but still cacheable and renderable.
         if (res.ok || res.type === "opaque") {
           await cache.put(event.request, res.clone());
-          event.waitUntil(trimTiles());
+          event.waitUntil(trimTiles(TILE_CACHE, TILE_CAP));
         }
         return res;
       })()
     );
+    return;
+  }
+
+  if (url.hostname === "tiles.openfreemap.org") {
+    if (url.pathname === "/planet") {
+      event.respondWith(freshTileJson(event));
+    } else if (url.pathname.endsWith(".pbf")) {
+      // Same deal as the image tiles: cache-first, capped, only what was viewed.
+      event.respondWith(
+        (async () => {
+          const cache = await caches.open(VECTOR_CACHE);
+          const hit = await cache.match(event.request);
+          if (hit) return hit;
+          const res = await fetch(event.request);
+          if (res.ok) {
+            event.waitUntil(
+              cache
+                .put(event.request, res.clone())
+                .then(() => trimTiles(VECTOR_CACHE, VECTOR_CAP))
+                .catch(() => {}) // the tile scrolled away mid-download, or storage is full
+            );
+          }
+          return res;
+        })()
+      );
+    }
     return;
   }
 
