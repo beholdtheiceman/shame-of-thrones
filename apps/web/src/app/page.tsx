@@ -70,7 +70,7 @@ export default function Home() {
     <div className="stone-wall flex h-dvh flex-col overflow-hidden">
       <header className="flex h-[60px] shrink-0 items-center justify-between border-b-4 border-vellum-line bg-vellum-raised pl-3.5 pr-3">
         <div className="min-w-0">
-          <h1 className="font-display text-[9px] leading-none text-brass min-[420px]:text-[11px]">Shame of Thrones</h1>
+          <h1 className="font-display text-[8px] leading-[1.3] text-brass min-[350px]:whitespace-nowrap min-[380px]:text-[9px] min-[420px]:text-[11px]">Shame of Thrones</h1>
           <p className="mt-1.5 truncate font-mono text-[17px] leading-none text-ink-soft">{REALM_NAME}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -135,14 +135,14 @@ export default function Home() {
             {addMode && (
               <p
                 role="status"
-                className="pixel-chip pointer-events-none absolute inset-x-3 top-9 bg-vellum-raised px-3 py-2 text-center font-mono text-[18px] leading-tight text-ink"
+                className="pixel-chip pointer-events-none absolute inset-x-3 top-9 mx-auto max-w-md bg-vellum-raised px-3 py-2 text-center font-mono text-[18px] leading-tight text-ink"
               >
                 {t("placePin")}
               </p>
             )}
 
             {!selectedFiefId && (
-              <div className="pointer-events-none absolute inset-x-3 bottom-4 flex items-stretch gap-2.5">
+              <div className="pointer-events-none absolute inset-x-3 bottom-4 mx-auto flex max-w-md items-stretch gap-2.5">
                 <NearestWorthyButton
                   onFound={(id, coords) => {
                     setSelectedThroneId(id);
