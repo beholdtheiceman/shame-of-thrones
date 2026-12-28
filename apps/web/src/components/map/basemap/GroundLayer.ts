@@ -2,12 +2,16 @@ import L from "leaflet";
 import { Names } from "./names";
 import { TILE_ART } from "./paint";
 import type { FromWorker, ToWorker } from "./protocol";
+import { RetryRounds, type Trouble } from "./retry";
 
-/** How long the first bit of ground may take before we call it an outage. */
-const FIRST_TILE_TIMEOUT = 12_000;
-/** This many failed tiles in a row, with nothing in between, is an outage too. */
-const MAX_FAILURES = 8;
-const RETRY_DELAYS = [3_000, 10_000, 30_000, 60_000];
+/** How long the map may stay bare before something else should be shown. */
+const PATIENCE = 12_000;
+/** Or this many failed tiles before the first good one. */
+const EARLY_FAILURES = 4;
+/** Share of the view that must be ready before we take over from a stand-in. */
+const ENOUGH = 0.75;
+/** Keep in step with the .ground-tiles transition in globals.css. */
+const FADE = 400;
 
 export const MIN_ZOOM = 11;
 export const MAX_ZOOM = 18;
@@ -24,28 +28,37 @@ interface Job {
   coords: L.Coords;
   /** Set until Leaflet has been told the tile is ready. */
   done: L.DoneCallback | null;
-  tries: number;
-  timer?: ReturnType<typeof setTimeout>;
+  failed: boolean;
 }
 
 /** An ordinary Leaflet tile layer whose tiles are little 128px canvases, so
  * Leaflet itself keeps them lined up with the thrones through every drag,
- * pinch and fly-to. Calls `onOutage` once if the map data can't be had. */
+ * pinch and fly-to.
+ *
+ * It never gives up. If the first ground is slow or fails it calls
+ * `onStandIn(true)`, hides, and keeps trying; when it has most of the view it
+ * fades in and calls `onStandIn(false)`. Once shown, it stays. */
 export class GroundLayer extends L.GridLayer {
-  private worker: Worker | null;
+  private worker: Worker | null = null;
   private names: Names | null = null;
+  /** Tiles still wanted, and tiles painted from real data. */
   private jobs = new Map<number, Job>();
+  private ready = new Map<number, L.Coords>();
   private ids = new WeakMap<HTMLElement, number>();
   private nextId = 1;
   private painted = false;
-  private failures = 0;
-  private deadline?: ReturnType<typeof setTimeout>;
+  private waiting = false;
+  private patience?: ReturnType<typeof setTimeout>;
+  private handover?: ReturnType<typeof setTimeout>;
+  private rounds = new RetryRounds(
+    (probe) => this.retry(probe),
+    () => !document.hidden
+  );
 
   /** Throws where workers are missing. A layer is for one use: removing it
    * from the map ends its worker. */
-  constructor(private onOutage: () => void) {
+  constructor(private onStandIn: (needed: boolean) => void) {
     super({
-      attribution: CREDITS,
       className: "ground-tiles",
       minZoom: MIN_ZOOM,
       maxZoom: MAX_ZOOM,
@@ -55,28 +68,33 @@ export class GroundLayer extends L.GridLayer {
       // ...but not for every zoom level a fly-to passes through.
       updateWhenZooming: false,
     });
-    this.worker = new Worker(new URL("./ground.worker.ts", import.meta.url), { type: "module" });
-    this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data);
-    this.worker.onerror = () => this.fail();
+    this.startWorker();
     this.on("tileunload", ({ tile }: L.TileEvent) => this.forget(tile));
   }
 
   onAdd(map: L.Map): this {
-    this.deadline = setTimeout(() => this.fail(), FIRST_TILE_TIMEOUT);
+    this.patience = setTimeout(() => this.standAside(), PATIENCE);
     this.names = new Names(map);
-    window.addEventListener("online", this.retryAll);
+    map.attributionControl?.addAttribution(CREDITS);
+    map.on("moveend", this.nudge);
+    window.addEventListener("online", this.nudge);
+    document.addEventListener("visibilitychange", this.nudge);
     return super.onAdd(map);
   }
 
   onRemove(map: L.Map): this {
-    window.removeEventListener("online", this.retryAll);
-    clearTimeout(this.deadline);
+    map.off("moveend", this.nudge);
+    window.removeEventListener("online", this.nudge);
+    document.removeEventListener("visibilitychange", this.nudge);
+    clearTimeout(this.patience);
+    clearTimeout(this.handover);
+    this.rounds.stop();
     this.worker?.terminate();
     this.worker = null;
     this.names?.remove();
     this.names = null;
-    for (const job of this.jobs.values()) clearTimeout(job.timer);
     this.jobs.clear();
+    if (!this.waiting) map.attributionControl?.removeAttribution(CREDITS);
     return super.onRemove(map);
   }
 
@@ -85,9 +103,22 @@ export class GroundLayer extends L.GridLayer {
     canvas.width = canvas.height = TILE_ART;
     const id = this.nextId++;
     this.ids.set(canvas, id);
-    this.jobs.set(id, { canvas, coords, done, tries: 0 });
+    this.jobs.set(id, { canvas, coords, done, failed: false });
     this.request(id);
     return canvas;
+  }
+
+  private startWorker() {
+    const worker = new Worker(new URL("./ground.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data);
+    // The script itself didn't arrive. The next request starts a new one.
+    worker.onerror = () => {
+      worker.terminate();
+      if (this.worker !== worker) return;
+      this.worker = null;
+      for (const job of this.jobs.values()) this.setBack(job, "network");
+    };
+    this.worker = worker;
   }
 
   private post(message: ToWorker) {
@@ -97,8 +128,8 @@ export class GroundLayer extends L.GridLayer {
   private request(id: number) {
     const job = this.jobs.get(id);
     if (!job) return;
-    clearTimeout(job.timer);
-    job.timer = undefined;
+    job.failed = false;
+    if (!this.worker) this.startWorker();
     const { z, x, y } = job.coords;
     this.post({ type: "paint", id, z, x, y });
   }
@@ -106,51 +137,79 @@ export class GroundLayer extends L.GridLayer {
   private forget(tile: HTMLElement) {
     const id = this.ids.get(tile);
     if (id === undefined) return;
-    clearTimeout(this.jobs.get(id)?.timer);
+    this.ready.delete(id);
     if (this.jobs.delete(id)) this.post({ type: "cancel", id });
   }
 
   private receive(message: FromWorker) {
     if (message.type === "names") {
-      this.names?.add(message.names);
-      return;
-    }
-    if (message.type === "dead") {
-      // Once there is ground on screen, a missing service only means retrying.
-      if (!this.painted) this.fail();
+      this.names?.add(message.z, message.x, message.y, message.places, message.streets);
       return;
     }
     const job = this.jobs.get(message.id);
     if (!job) return;
-    job.canvas
-      .getContext("2d")
-      ?.putImageData(new ImageData(new Uint8ClampedArray(message.pixels), TILE_ART, TILE_ART), 0, 0);
-    job.done?.(undefined, job.canvas);
-    job.done = null;
-    if (message.ok) {
-      this.painted = true;
-      this.failures = 0;
-      clearTimeout(this.deadline);
-      this.jobs.delete(message.id);
+    // With no pixels at all the tile stays unfinished, and Leaflet keeps
+    // whatever it had there from another zoom.
+    if (message.pixels) {
+      job.canvas
+        .getContext("2d")
+        ?.putImageData(new ImageData(new Uint8ClampedArray(message.pixels), TILE_ART, TILE_ART), 0, 0);
+      job.done?.(undefined, job.canvas);
+      job.done = null;
+    }
+    if (!message.ok) {
+      this.setBack(job, message.trouble);
       return;
     }
-    // Offline is not an outage: the street map couldn't load either.
-    if (++this.failures >= MAX_FAILURES && navigator.onLine) {
-      this.fail();
-      return;
-    }
-    const delay = RETRY_DELAYS[Math.min(job.tries++, RETRY_DELAYS.length - 1)];
-    job.timer = setTimeout(() => this.request(message.id), delay);
+    this.jobs.delete(message.id);
+    this.ready.set(message.id, job.coords);
+    this.painted = true;
+    clearTimeout(this.patience);
+    this.rounds.succeeded();
+    if (this.waiting) this.takeOver();
   }
 
-  private retryAll = () => {
-    this.failures = 0;
-    for (const [id, job] of this.jobs) if (job.timer) this.request(id);
+  private setBack(job: Job, trouble: Trouble) {
+    job.failed = true;
+    this.rounds.failed(trouble, this.painted);
+    if (this.painted) return;
+    const failed = [...this.jobs.values()].filter((j) => j.failed).length;
+    if (failed >= Math.min(EARLY_FAILURES, this.jobs.size)) this.standAside();
+  }
+
+  private retry(probe: boolean) {
+    const zoom = this._map?.getZoom();
+    const failed = [...this.jobs].filter(([, job]) => job.failed);
+    // Leaflet asks for the middle of the view first, so the first is a good probe.
+    const best = failed.find(([, job]) => job.coords.z === zoom) ?? failed[0];
+    for (const [id] of probe && best ? [best] : failed) this.request(id);
+  }
+
+  private nudge = () => {
+    if (!document.hidden) this.rounds.nudge();
   };
 
-  private fail() {
-    clearTimeout(this.deadline);
-    // Not from inside a Leaflet or worker callback: this ends in our own removal.
-    if (this.worker) queueMicrotask(this.onOutage);
+  /** Nothing to show yet: let another map have the screen, and keep trying. */
+  private standAside() {
+    clearTimeout(this.patience);
+    if (this.waiting || this.painted || !this._map) return;
+    this.waiting = true;
+    this.setOpacity(0);
+    this.names?.setVisible(false);
+    this._map.attributionControl?.removeAttribution(CREDITS);
+    this.onStandIn(true);
+  }
+
+  private takeOver() {
+    const zoom = this._map.getZoom();
+    const ready = [...this.ready.values()].filter((c) => c.z === zoom).length;
+    const wanted = [...this.jobs.values()].filter((j) => j.coords.z === zoom).length;
+    if (ready < (ready + wanted) * ENOUGH) return;
+    this.waiting = false;
+    this.setOpacity(1);
+    this.names?.setVisible(true);
+    this._map.attributionControl?.addAttribution(CREDITS);
+    // The stand-in goes only once it is fully covered.
+    this.handover = setTimeout(() => this.onStandIn(false), FADE);
   }
 }

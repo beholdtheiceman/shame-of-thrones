@@ -5,45 +5,38 @@ import { TileLayer, useMap } from "react-leaflet";
 import { GroundLayer, MAX_ZOOM, MIN_ZOOM } from "./basemap/GroundLayer";
 
 /** The ground everything else sits on: a pixel-art map painted from
- * OpenFreeMap vector tiles, or plain OpenStreetMap images tinted dark when
- * those can't be had. Owns only Leaflet's tilePane (z 200). */
+ * OpenFreeMap vector tiles. Until that has something to show on a bad day,
+ * plain OpenStreetMap images tinted dark stand in underneath it. Tiles live in
+ * Leaflet's tilePane (z 200), names in a pane of their own (z 450). */
 export function Basemap() {
   const map = useMap();
-  const [outage, setOutage] = useState(false);
+  const [standIn, setStandIn] = useState(false);
 
   useEffect(() => {
     const container = map.getContainer();
     container.classList.add("has-ground");
-    map.attributionControl?.setPosition("topright").setPrefix(false);
-    return () => container.classList.remove("has-ground");
-  }, [map]);
-
-  useEffect(() => {
-    if (outage) {
-      const retry = () => setOutage(false);
-      window.addEventListener("online", retry);
-      return () => window.removeEventListener("online", retry);
-    }
     let live = true;
-    const giveUp = () => live && setOutage(true);
     let ground: GroundLayer | null = null;
     try {
-      ground = new GroundLayer(giveUp).addTo(map);
+      ground = new GroundLayer((needed) => live && setStandIn(needed)).addTo(map);
     } catch {
-      queueMicrotask(giveUp);
+      // No web workers here, so the images are all there will be.
+      queueMicrotask(() => live && setStandIn(true));
     }
     return () => {
       live = false;
       ground?.remove();
+      container.classList.remove("has-ground");
     };
-  }, [map, outage]);
+  }, [map]);
 
-  if (!outage) return null;
+  if (!standIn) return null;
   return (
     <TileLayer
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'
       url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       className="ground-fallback"
+      zIndex={0}
       minZoom={MIN_ZOOM}
       maxZoom={MAX_ZOOM}
     />
