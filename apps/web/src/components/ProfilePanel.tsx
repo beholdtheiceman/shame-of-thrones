@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { signOut } from "next-auth/react";
 import { ApiError } from "@/lib/api";
 import { HOUSES, HOUSE_BY_ID, equippedFor } from "@sot/core";
 import { HOUSE_SWITCH_WINDOW_MS } from "@sot/core";
@@ -226,6 +227,13 @@ export function ProfilePanel() {
         </div>
       </div>
 
+      <button
+        type="button"
+        onClick={() => void signOut()}
+        className="pixel-chip mt-6 w-full bg-vellum py-3 font-mono text-[17px] text-ink-soft"
+      >
+        {t("signOut")}
+      </button>
       <p className="mt-5 text-center font-mono text-[14px]">
         <Link href="/privacy" className="text-brass underline">
           Privacy and deleting your account

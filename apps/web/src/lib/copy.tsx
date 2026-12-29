@@ -6,6 +6,9 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
  * themed in both modes (spec §1). Themed strings must match the previous
  * hardcoded strings byte-for-byte. */
 export const COPY = {
+  signIn: { themed: "Sign in", plain: "Sign in" },
+  signOut: { themed: "Sign out", plain: "Sign out" },
+  signInPrompt: { themed: "Sign in to pledge to a House, rate thrones and win land.", plain: "Sign in to join a team, and to rate or add restrooms." },
   sitHere: { themed: "Sit Here", plain: "Rate this restroom" },
   chartThrone: { themed: "Chart a Throne", plain: "Add a restroom" },
   chartShort: { themed: "Chart", plain: "Add" },

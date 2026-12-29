@@ -52,7 +52,7 @@ export default function Home() {
   );
   const [flyTarget, setFlyTarget] = useState<FlyTarget | null>(null);
   const onFlown = useCallback(() => setFlyTarget(null), []);
-  const [showAddSignInGate, setShowAddSignInGate] = useState(false);
+  const [showSignIn, setShowSignIn] = useState(false);
   const thrones = state.realm?.thrones ?? [];
 
   const selectedThrone = useMemo(
@@ -88,6 +88,16 @@ export default function Home() {
             setSelectedFiefId(fiefId);
             setFlyTarget({ center: fiefCenter(fiefId), zoom: FIEF_ZOOM });
           }} />
+          {state.authStatus === "anonymous" && (
+            <button
+              type="button"
+              onClick={() => setShowSignIn(true)}
+              aria-haspopup="dialog"
+              className="pixel-chip h-11 whitespace-nowrap bg-brass px-3 font-mono text-[18px] leading-none text-on-brass"
+            >
+              {t("signIn")}
+            </button>
+          )}
           {house && (
             <button
               type="button"
@@ -160,7 +170,7 @@ export default function Home() {
                   addMode={addMode}
                   onToggle={() => {
                     if (state.authStatus === "anonymous") {
-                      setShowAddSignInGate(true);
+                      setShowSignIn(true);
                       return;
                     }
                     setAddMode((v) => !v);
@@ -185,7 +195,7 @@ export default function Home() {
           <div className="h-full overflow-y-auto">
             {state.authStatus === "anonymous" ? (
               <div className="mx-auto max-w-md px-4 py-5">
-                <div className="pixel-panel p-5">
+                <div className="pixel-panel">
                   <Onboarding />
                 </div>
               </div>
@@ -212,14 +222,14 @@ export default function Home() {
         <AddThroneForm coords={pendingCoords} onClose={() => setPendingCoords(null)} />
       )}
 
-      {showAddSignInGate && (
-        <AddSignInGateOverlay onClose={() => setShowAddSignInGate(false)} />
+      {showSignIn && (
+        <SignInOverlay onClose={() => setShowSignIn(false)} />
       )}
     </div>
   );
 }
 
-function AddSignInGateOverlay({ onClose }: { onClose: () => void }) {
+function SignInOverlay({ onClose }: { onClose: () => void }) {
   useEscape(onClose);
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -233,13 +243,13 @@ function AddSignInGateOverlay({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Sign in"
-        className="pixel-panel w-full max-w-md p-5"
+        className="pixel-panel w-full max-w-md p-3 pb-5"
       >
         <SignInGate />
         <button
           type="button"
           onClick={onClose}
-          className="pixel-chip mt-4 w-full bg-vellum py-2.5 font-mono text-[13px] uppercase tracking-wide text-ink-soft"
+          className="mx-auto mt-1 block min-h-11 px-6 font-mono text-[17px] text-ink-soft"
         >
           Cancel
         </button>
