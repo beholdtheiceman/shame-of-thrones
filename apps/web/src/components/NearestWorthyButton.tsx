@@ -11,11 +11,19 @@ import { useStore } from "@/lib/store";
 /** Farther than this, a good rating isn't worth the trip. */
 const WORTHY_WITHIN_M = 8_000;
 
+/** Unrated places aren't equally good bets: a mapped public restroom is worth
+ * a few extra steps, and plenty of parks have none. */
+function guess(throne: ThroneDTO): number {
+  if (!throne.place) return 0;
+  if (throne.name === "Public restroom") return -200;
+  return throne.category === "park" ? 600 : 0;
+}
+
 function nearest(here: Here, thrones: ThroneDTO[], within = Infinity): ThroneDTO | null {
   let best: ThroneDTO | null = null;
   let bestDist = within;
   for (const throne of thrones) {
-    const d = haversineMeters(here, throne);
+    const d = haversineMeters(here, throne) + guess(throne);
     if (d < bestDist) {
       bestDist = d;
       best = throne;

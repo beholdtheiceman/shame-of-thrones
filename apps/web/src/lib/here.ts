@@ -8,6 +8,8 @@ export interface Here {
   lng: number;
   /** Meters. */
   accuracy: number;
+  /** When this fix arrived. */
+  at: number;
 }
 export type LocateProblem = "off" | "blocked" | "failed";
 
@@ -20,7 +22,7 @@ function set(next: Here | null) {
   for (const listener of listeners) listener();
 }
 const toHere = ({ coords }: GeolocationPosition): Here => ({
-  lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy,
+  lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy, at: Date.now(),
 });
 
 export function useHere(): Here | null {
@@ -61,6 +63,8 @@ const ask = (options: PositionOptions) =>
 /** Find the player now, asking permission if needed. Rejects with a LocateProblem. */
 export async function locate(): Promise<Here> {
   if (!("geolocation" in navigator)) throw "off" satisfies LocateProblem;
+  // Already following the player closely enough: no need to ask again.
+  if (watch !== null && here && here.accuracy <= 100 && Date.now() - here.at < 15_000) return here;
   let pos: GeolocationPosition;
   try {
     pos = await ask({ enableHighAccuracy: true, timeout: 8_000, maximumAge: 10_000 }).catch((e) => {
