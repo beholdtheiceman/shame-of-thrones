@@ -225,6 +225,12 @@ export function ProfilePanel() {
           ))}
         </div>
       </div>
+
+      <p className="mt-5 text-center font-mono text-[14px]">
+        <Link href="/privacy" className="text-brass underline">
+          Privacy and deleting your account
+        </Link>
+      </p>
     </div>
   );
 }

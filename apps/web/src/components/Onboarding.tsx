@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ApiError } from "@/lib/api";
 import { HOUSES } from "@sot/core";
 import { useCopy } from "@/lib/copy";
@@ -75,6 +76,12 @@ export function Onboarding() {
           maxLength={24}
           className="pixel-panel-flat mt-1.5 w-full px-3 py-2.5 font-mono text-[16px] text-ink outline-none placeholder:text-ink-faint"
         />
+        <p className="mt-1.5 text-[14px] leading-snug text-ink-soft">
+          Everyone can see this name next to your ratings, so don&rsquo;t use your real one.{" "}
+          <Link href="/privacy" className="text-brass underline">
+            Privacy
+          </Link>
+        </p>
 
         <p className="mt-5 font-mono text-[13px] uppercase tracking-wide text-ink-faint">
           Choose your House

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useCopy } from "@/lib/copy";
 import { useStore } from "@/lib/store";
 
@@ -44,7 +45,7 @@ export function AgeGate() {
       <div className="pixel-panel w-full max-w-md p-5">
         <p className="font-mono text-[15px] uppercase tracking-widest text-brass">▸ The Maester&rsquo;s Ledger</p>
         <p className="mt-2 text-[15px] leading-snug text-ink-soft">
-          Before you enter the Realm, the Maester must record your date of birth.
+          Before you enter the Realm, the Maester must check your date of birth.
         </p>
         <input
           type="date"
@@ -61,6 +62,12 @@ export function AgeGate() {
           ▸ Enter It Into the Record
         </button>
         {error && <p className="mt-3 text-center font-mono text-[13px] text-crimson">{error}</p>}
+        <p className="mt-4 text-center font-mono text-[14px] text-ink-soft">
+          We check this once and don&rsquo;t keep the date.{" "}
+          <Link href="/privacy" className="text-brass underline">
+            Privacy
+          </Link>
+        </p>
       </div>
     </div>
   );
