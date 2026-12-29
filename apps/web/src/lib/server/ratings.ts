@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { influenceEvents, ledgerEntries, notifications, ratings, thrones, users } from "@/db/schema";
 import { HOUSE_BY_ID } from "@sot/core";
@@ -39,29 +39,41 @@ export async function submitRating(user: UserRow, input: SubmitRatingInput, now 
       .where(and(eq(ratings.throneId, throne.id), eq(ratings.userId, user.id)))
       .orderBy(desc(ratings.createdAt)).limit(1);
 
-    if (latest && now - latest.createdAt.getTime() < RATING_UPDATE_WINDOW_MS) {
+    // The bonus goes to the first person to rate a throne while standing at it.
+    // A rating from afar neither earns it nor uses it up.
+    const winsFirstBonus =
+      input.verified &&
+      (await tx.select({ id: ratings.id }).from(ratings)
+        .where(and(eq(ratings.throneId, throne.id), eq(ratings.verified, true), isNull(ratings.hiddenAt)))
+        .limit(1)).length === 0;
+
+    const repeat = !!latest && now - latest.createdAt.getTime() < RATING_UPDATE_WINDOW_MS;
+    if (repeat) {
       await tx.update(ratings)
         .set({
-          verdict: input.verdict, tags: input.tags, verified: input.verified,
+          verdict: input.verdict, tags: input.tags,
+          // Once you've been there, editing your rating from home doesn't undo it.
+          verified: latest.verified || input.verified,
           ...(input.testimony !== undefined ? { testimony: input.testimony.trim() || null } : {}),
         })
         .where(eq(ratings.id, latest.id));
-      return {
-        updated: true as const, influence: 0, flipped: false, firstOfName: false,
-        ratingId: latest.id, blessed: false,
-      };
+      if (!winsFirstBonus) {
+        return {
+          updated: true as const, influence: 0, flipped: false, firstOfName: false,
+          ratingId: latest.id, blessed: false,
+        };
+      }
+      // Rated from afar, then showed up the same day: still first in person.
     }
 
-    const isFirstRating =
-      (await tx.select({ id: ratings.id }).from(ratings).where(eq(ratings.throneId, throne.id)).limit(1))
-        .length === 0;
-
-    const [insertedRating] = await tx.insert(ratings).values({
+    // hideRating finds a rating's awards by their shared createdAt.
+    const awardedAt = repeat ? latest.createdAt : new Date(now);
+    const ratingId = repeat ? latest.id : (await tx.insert(ratings).values({
       throneId: throne.id, userId: user.id,
       verdict: input.verdict, tags: input.tags, verified: input.verified,
       testimony: input.testimony?.trim() || null,
-      createdAt: new Date(now),
-    }).returning();
+      createdAt: awardedAt,
+    }).returning())[0].id;
 
     const allEventRows = await tx.select().from(influenceEvents);
     const fiefEventRows = allEventRows.filter((e) => e.fiefId === fiefId);
@@ -73,7 +85,7 @@ export async function submitRating(user: UserRow, input: SubmitRatingInput, now 
     const before = fiefControl(fiefId, fiefEventRows.map(toGameEvent), now);
 
     const accountAgeMs = now - user.joinedAt.getTime();
-    const base = Math.ceil(
+    const base = repeat ? 0 : Math.ceil(
       rampedPoints(
         input.verified ? INFLUENCE.verifiedRating : INFLUENCE.hearsayRating,
         accountAgeMs
@@ -83,15 +95,17 @@ export async function submitRating(user: UserRow, input: SubmitRatingInput, now 
     // on opening day everyone is new.
     const firstBonus = Math.ceil(INFLUENCE.firstOfNameBonus * multiplier);
     const newEvents = [
-      {
-        fiefId, houseId: user.houseId, userId: user.id, points: base,
-        reason: input.verified ? ("rating" as const) : ("hearsay" as const),
-        throneId: throne.id, createdAt: new Date(now),
-      },
-      ...(isFirstRating
+      ...(repeat
+        ? []
+        : [{
+            fiefId, houseId: user.houseId, userId: user.id, points: base,
+            reason: input.verified ? ("rating" as const) : ("hearsay" as const),
+            throneId: throne.id, createdAt: awardedAt,
+          }]),
+      ...(winsFirstBonus
         ? [{
             fiefId, houseId: user.houseId, userId: user.id, points: firstBonus,
-            reason: "first_of_name" as const, throneId: throne.id, createdAt: new Date(now),
+            reason: "first_of_name" as const, throneId: throne.id, createdAt: awardedAt,
           }]
         : []),
     ];
@@ -99,7 +113,7 @@ export async function submitRating(user: UserRow, input: SubmitRatingInput, now 
 
     const after = fiefControl(fiefId, [...fiefEventRows, ...inserted].map(toGameEvent), now);
     const flipped = !!after.leader && (!before.leader || before.leader.houseId !== after.leader.houseId);
-    const points = base + (isFirstRating ? firstBonus : 0);
+    const points = base + (winsFirstBonus ? firstBonus : 0);
     const houseName = HOUSE_BY_ID[user.houseId].name;
 
     const ledgerTexts: string[] = [];
@@ -109,16 +123,16 @@ export async function submitRating(user: UserRow, input: SubmitRatingInput, now 
       ledgerTexts.push(`**${user.displayName}** struck a banner for **${houseName}** at **${throne.name}** (+${points} Influence).`);
     }
 
-    if (isFirstRating) {
-      ledgerTexts.push(`🏅 **${user.displayName}** earns "First of Their Name" — first rating at **${throne.name}**.`);
+    if (winsFirstBonus) {
+      ledgerTexts.push(`🏅 **${user.displayName}** earns "First of Their Name" — first to rate **${throne.name}** in person.`);
     }
 
     await tx.insert(ledgerEntries).values(ledgerTexts.map((text) => ({ text, createdAt: new Date(now) })));
     await tx.update(thrones).set({ lastConfirmedAt: new Date(now) }).where(eq(thrones.id, throne.id));
 
     return {
-      updated: false as const, influence: points, flipped, firstOfName: isFirstRating, fief: after,
-      ratingId: insertedRating.id,
+      updated: false as const, influence: points, flipped, firstOfName: winsFirstBonus, fief: after,
+      ratingId,
       throne: { id: throne.id, lat: throne.lat, lng: throne.lng },
       blessed,
       notificationContext: {

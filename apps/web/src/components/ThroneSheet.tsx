@@ -8,6 +8,7 @@ import { CloseButton } from "./FiefCard";
 import { PixelImg } from "./PixelImg";
 import { KEEP_SPRITE, SHIELD_SPRITE, THRONE_SPRITE } from "@/components/map/sprites";
 import { useCopy, usePlainSpeech } from "@/lib/copy";
+import { firstBonusOpen } from "@/lib/firstRating";
 import { displayTier, INFLUENCE, scoreBand } from "@sot/core";
 import { useStore } from "@/lib/store";
 import { haversineMeters } from "@sot/core";
@@ -173,7 +174,7 @@ export function ThroneSheet({
               <p className="-mt-1 font-mono text-[17px] leading-tight text-ink-soft">{t("unvisitedNote")}</p>
             )}
 
-            {score === null && (
+            {firstBonusOpen(state.realm?.ratings ?? [], throne.id) && (
               <div className="flex items-center gap-3 border-2 border-vellum-line bg-vellum px-3 py-2.5">
                 <PixelImg {...(mine ?? KEEP_SPRITE.rated)} />
                 <p className="font-mono text-[19px] leading-[1.1] text-ink">

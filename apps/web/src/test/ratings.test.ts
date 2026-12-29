@@ -62,22 +62,49 @@ describe("submitRating", () => {
     expect(await db.select().from(ratings)).toHaveLength(2);
   });
 
+  it("gives a rating from afar no first bonus, and leaves it for the first person there", async () => {
+    const afar = await makeUser();
+    const there = await makeUser();
+    const throne = await makeThrone(afar.id);
+    const t0 = Date.now();
+    const a = await submitRating(afar, { throneId: throne.id, verdict: 4, tags: [], verified: false }, t0);
+    expect(a).toMatchObject({ influence: 2, firstOfName: false });
+    const b = await submitRating(there, { throneId: throne.id, verdict: 4, tags: [], verified: true }, t0 + HOUR);
+    expect(b).toMatchObject({ influence: 25, firstOfName: true });
+  });
+
+  it("pays the first bonus once when someone rates from afar and shows up the same day", async () => {
+    const user = await makeUser();
+    const throne = await makeThrone(user.id);
+    const t0 = Date.now();
+    const rate = (verified: boolean, at: number) =>
+      submitRating(user, { throneId: throne.id, verdict: 4, tags: [], verified }, at);
+    await rate(false, t0);
+    expect(await rate(true, t0 + HOUR)).toMatchObject({ influence: 15, firstOfName: true });
+    expect(await rate(false, t0 + 2 * HOUR)).toMatchObject({ influence: 0, firstOfName: false }); // edit from home
+    expect(await rate(true, t0 + 3 * HOUR)).toMatchObject({ influence: 0, firstOfName: false });
+    const rows = await db.select().from(ratings);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].verified).toBe(true);
+    expect((await db.select().from(influenceEvents)).filter((e) => e.reason === "first_of_name")).toHaveLength(1);
+  });
+
   it("detects a fief flip", async () => {
-    const alice = await makeUser({ houseId: "flush" });
+    const alice = await makeUser({ houseId: "flush", joinedAt: new Date() });
     const bob = await makeUser({ houseId: "bidet" });
     const throne = await makeThrone(alice.id);
     const t0 = Date.now();
-    await submitRating(alice, { throneId: throne.id, verdict: 3, tags: [], verified: false }, t0); // 2+15=17 flush (empty Realm → unblessed)
-    const result = await submitRating(bob, { throneId: throne.id, verdict: 3, tags: [], verified: true }, t0 + HOUR); // bidet 0% → blessed 13 — no flip (17>13)
+    await submitRating(alice, { throneId: throne.id, verdict: 3, tags: [], verified: true }, t0); // new account: 5+15=20 flush (empty Realm → unblessed)
+    const result = await submitRating(bob, { throneId: throne.id, verdict: 3, tags: [], verified: true }, t0 + HOUR); // bidet 0% → blessed 13 — no flip (20>13)
     expect(result.flipped).toBe(false);
 
     const carol = await makeUser({ houseId: "bidet", displayName: `Carol-${Math.random().toString(36).slice(2, 8)}` });
-    const flip = await submitRating(carol, { throneId: throne.id, verdict: 3, tags: [], verified: true }, t0 + 2 * HOUR); // bidet ~43% → unblessed 10 → bidet 23 > 17
+    const flip = await submitRating(carol, { throneId: throne.id, verdict: 3, tags: [], verified: true }, t0 + 2 * HOUR); // bidet ~39% → unblessed 10 → bidet 23 > 20
     expect(flip.flipped).toBe(true);
   });
 
   it("notifies losing-House contributors on a flip, honors prefs, and dedupes within 24h", async () => {
-    const alice = await makeUser({ houseId: "flush" });
+    const alice = await makeUser({ houseId: "flush", joinedAt: new Date() });
     const optedOut = await makeUser({
       houseId: "flush",
       notifyPrefs: { contested: true, banner_fallen: false, season_start: true },
@@ -92,7 +119,7 @@ describe("submitRating", () => {
       fiefId, houseId: "flush", userId: optedOut.id, points: 1,
       reason: "rating", throneId: throne.id, createdAt: new Date(t0),
     });
-    await submitRating(alice, { throneId: throne.id, verdict: 3, tags: [], verified: false }, t0);
+    await submitRating(alice, { throneId: throne.id, verdict: 3, tags: [], verified: true }, t0);
     await submitRating(bob, { throneId: throne.id, verdict: 3, tags: [], verified: true }, t0 + HOUR);
     const firstFlip = await submitRating(
       carol,

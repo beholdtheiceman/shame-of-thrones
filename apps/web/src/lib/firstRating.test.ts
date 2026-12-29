@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { OPENING_DAY_THRONES, showOpeningDay } from "./firstRating";
+import { firstBonusOpen, OPENING_DAY_THRONES, showOpeningDay } from "./firstRating";
 
-const rating = (throneId: string, authorName = "someone") => ({ throneId, authorName });
+const rating = (throneId: string, authorName = "someone", verified = true) => ({ throneId, authorName, verified });
+
+describe("firstBonusOpen", () => {
+  it("stays open until someone rates the throne in person", () => {
+    expect(firstBonusOpen([], "a")).toBe(true);
+    expect(firstBonusOpen([rating("a", "x", false), rating("b")], "a")).toBe(true);
+    expect(firstBonusOpen([rating("a")], "a")).toBe(false);
+  });
+});
 
 describe("showOpeningDay", () => {
   it("shows on an empty Realm, signed in or not", () => {

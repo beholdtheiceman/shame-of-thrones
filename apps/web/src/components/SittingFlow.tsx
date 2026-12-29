@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, recordMetric } from "@/lib/api";
 import { VERDICT_SCALE } from "@sot/core";
 import { useCopy, usePlainSpeech } from "@/lib/copy";
@@ -9,6 +9,8 @@ import { RATING_TAGS } from "@sot/core";
 import { useStore } from "@/lib/store";
 import type { Throne } from "@sot/core";
 import { equippedFor, HOUSE_BY_ID } from "@sot/core";
+import { INFLUENCE } from "@sot/core";
+import { firstBonusOpen } from "@/lib/firstRating";
 import { SignInGate } from "./SignInGate";
 import { BannerCrest } from "./BannerCrest";
 
@@ -41,16 +43,14 @@ export function SittingFlow({
   // Time-to-rate starts when the Sitting flow opens (component mount).
   const flowStart = useRef(Date.now());
 
-  useEffect(() => {
-    if (state.authStatus === "anonymous") return;
-    function markDenied() {
-      setProximity("denied");
-    }
+  const bonusOpen = firstBonusOpen(state.realm?.ratings ?? [], throne.id);
+
+  const checkLocation = useCallback(() => {
     if (!("geolocation" in navigator)) {
-      markDenied();
+      window.setTimeout(() => setProximity("denied"), 0);
       return;
     }
-    const id = navigator.geolocation.getCurrentPosition(
+    navigator.geolocation.getCurrentPosition(
       (pos) => {
         const meters = haversineMeters(
           { lat: throne.lat, lng: throne.lng },
@@ -59,12 +59,23 @@ export function SittingFlow({
         setProximity(meters <= 75 ? "verified" : "hearsay");
       },
       () => setProximity("denied"),
-      { timeout: 6000 }
+      // 75 m is tight for Wi-Fi positioning alone, and the bonus depends on it.
+      { enableHighAccuracy: true, timeout: 10_000 }
     );
-    return () => {
-      if (typeof id === "number") navigator.geolocation.clearWatch?.(id);
-    };
-  }, [state.authStatus, throne.lat, throne.lng]);
+  }, [throne.lat, throne.lng]);
+
+  useEffect(() => {
+    if (state.authStatus === "anonymous") return;
+    checkLocation();
+  }, [state.authStatus, checkLocation]);
+
+  // If the permission prompt is ignored no answer ever comes. Stop waiting, but
+  // a late answer still counts.
+  useEffect(() => {
+    if (proximity !== "checking") return;
+    const giveUp = window.setTimeout(() => setProximity("denied"), 15_000);
+    return () => window.clearTimeout(giveUp);
+  }, [proximity]);
 
   function toggleTag(tag: string) {
     setTags((prev) =>
@@ -134,6 +145,27 @@ export function SittingFlow({
           </span>
         )}
       </p>
+      {bonusOpen && proximity === "verified" && (
+        <p className="mt-1 font-mono text-[16px] leading-snug text-ink">
+          {t("bonusHere")}:{" "}
+          <span className="text-brass-strong">+{INFLUENCE.firstOfNameBonus} {t("bonusInfluence")}</span>
+        </p>
+      )}
+      {(proximity === "hearsay" || proximity === "denied") && (
+        <>
+          {bonusOpen && <p className="mt-1 font-mono text-[16px] leading-snug text-ink">{t("bonusAfar")}</p>}
+          <button
+            type="button"
+            onClick={() => {
+              setProximity("checking");
+              checkLocation();
+            }}
+            className="min-h-11 font-mono text-[16px] text-ink-soft underline"
+          >
+            {t("checkAgain")}
+          </button>
+        </>
+      )}
 
       <div className="mt-4 flex justify-between gap-1">
         {VERDICT_SCALE.map((v) => (
@@ -221,7 +253,7 @@ export function SittingFlow({
 
       <button
         type="button"
-        disabled={verdict === null || submitting}
+        disabled={verdict === null || submitting || proximity === "checking"}
         onClick={handleSubmit}
         className="pixel-btn mt-4 w-full py-3 text-center font-display text-[11px] tracking-wider"
       >
