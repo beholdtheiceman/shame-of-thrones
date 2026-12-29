@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { reviewQueue } from "@/db/schema";
-import { RATING_TAGS } from "@sot/core";
+import { parsePlaceRef, RATING_TAGS } from "@sot/core";
 import { AgeGateError, requireAgeGate } from "@/lib/server/ageGate";
+import { throneIdFor } from "@/lib/server/places";
+import { ThroneError } from "@/lib/server/thrones";
 import { RatingError, submitRating } from "@/lib/server/ratings";
 import { sessionInfo } from "@/lib/server/session";
 import { enforceHardCeiling, evaluateSignals, RateLimitError } from "@/lib/server/signals";
@@ -12,7 +14,8 @@ import { screenTestimony, type ScreenResult } from "@/lib/server/testimonyScreen
 import { scheduleTriage } from "@/lib/server/triage";
 
 const bodySchema = z.object({
-  throneId: z.string().uuid(),
+  // A throne, or an everyday place that becomes one with this rating.
+  throneId: z.string().uuid().or(z.string().refine((s) => parsePlaceRef(s) !== null)),
   verdict: z.number().int().min(1).max(5),
   tags: z.array(z.string().refine((t) => (RATING_TAGS as readonly string[]).includes(t), "unknown tag")).default([]),
   verified: z.boolean(),
@@ -55,6 +58,7 @@ export async function POST(req: Request) {
     await enforceHardCeiling(info.user.id);
 
     const now = Date.now();
+    const throneId = await throneIdFor(parsed.data.throneId);
     const testimony = parsed.data.testimony?.trim() || undefined;
     let screen: ScreenResult | null = null;
     let testimonyBlocked = false;
@@ -65,7 +69,7 @@ export async function POST(req: Request) {
     }
 
     const result = await submitRating(info.user, {
-      throneId: parsed.data.throneId,
+      throneId,
       verdict: parsed.data.verdict as 1 | 2 | 3 | 4 | 5,
       tags: parsed.data.tags,
       verified: parsed.data.verified,
@@ -89,6 +93,7 @@ export async function POST(req: Request) {
     if (e instanceof AgeGateError) return NextResponse.json({ error: e.code }, { status: e.status });
     if (e instanceof StandingError) return NextResponse.json({ error: e.code, until: e.until ?? null }, { status: e.status });
     if (e instanceof RateLimitError) return NextResponse.json({ error: e.message }, { status: e.status });
+    if (e instanceof ThroneError) return NextResponse.json({ error: e.message }, { status: e.status });
     if (e instanceof RatingError) return NextResponse.json({ error: e.message }, { status: e.status });
     throw e;
   }

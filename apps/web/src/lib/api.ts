@@ -1,6 +1,6 @@
 import type {
   MeDTO, RealmDTO, StandingsDTO, NotificationsDTO, NotifyPrefsDTO, ThroneDTO,
-  HouseId, Amenities, ThroneCategory, WindowKey,
+  HouseId, Amenities, ThroneCategory, WindowKey, Place,
 } from "@sot/core";
 export type { MeDTO, RealmDTO, StandingsDTO, NotificationsDTO, NotifyPrefsDTO, ThroneDTO } from "@sot/core";
 
@@ -68,6 +68,12 @@ export const api = {
   },
   addThrone: (input: { name: string; lat: number; lng: number; category: ThroneCategory; amenities: Amenities; publicAccessAttested: boolean }) =>
     request<{ ok: true; throneId: string }>("/api/thrones", { method: "POST", body: JSON.stringify(input) }),
+  places: (x: number, y: number) => request<{ places: Place[] }>(`/api/places/${x}/${y}`),
+  where: () => request<{ lat: number | null; lng: number | null }>("/api/where"),
+  noRestroom: (throneId: string) =>
+    request<{ ok: true; points: number }>("/api/places/none", {
+      method: "POST", body: JSON.stringify({ throneId, verified: true }),
+    }),
   confirmThrone: (throneId: string) =>
     request<{ ok: true }>(`/api/thrones/${throneId}/confirm`, { method: "POST" }),
   standings: (window: WindowKey, house: HouseId | "all") =>

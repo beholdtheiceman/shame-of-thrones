@@ -31,6 +31,12 @@ export interface ThroneDTO {
   fiefId: string; score: number | null; ratingCount: number; photoCount: number;
   /** Imported from a public list, not added by a player. */
   listed?: boolean;
+  /** Set when this throne came from an everyday place on the map. */
+  placeId?: string | null;
+  /** An everyday place nobody has rated: it isn't in the database yet. */
+  place?: boolean;
+  /** Rumored for a week and rated in person: treated as real without a second player. */
+  settled?: boolean;
 }
 
 export interface RealmDTO {
@@ -38,6 +44,8 @@ export interface RealmDTO {
   ratings: Rating[];
   fiefs: FiefControl[];
   ledger: LedgerEntry[];
+  /** Places known to have no restroom, or struck by a moderator. */
+  closed?: { placeId: string | null; name: string; lat: number; lng: number }[];
 }
 
 export interface MeDTO {
