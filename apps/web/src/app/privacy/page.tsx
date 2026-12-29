@@ -118,6 +118,12 @@ export default function PrivacyPage() {
             you&rsquo;re rating. All we receive is a yes or no: were you close?
           </p>
           <p>
+            On your first visit we guess your city from your internet connection, so the map opens near
+            you. To show places nearby, the app asks our server about the part of the map you&rsquo;re
+            looking at, in squares about a mile wide. We don&rsquo;t save the guess, and we don&rsquo;t
+            keep a record of where you look in your account.
+          </p>
+          <p>
             We remove the hidden location and camera details from photos before saving them. If you add a
             new restroom, we do save the spot you mark for it.
           </p>

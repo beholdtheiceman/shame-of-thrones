@@ -122,7 +122,7 @@ export function ThroneLayer({ thrones, selectedThroneId, addMode, onSelectThrone
         }
         const selected = first.id === selectedThroneId;
         const band = scoreBand(first.score);
-        const rumored = first.status === "rumored";
+        const rumored = first.status === "rumored" && !first.settled;
         const label = throneLabel(first.name, band, rumored, selected, plain);
         return (
           <Piece

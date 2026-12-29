@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AttributionControl, MapContainer, useMap, useMapEvents } from "react-leaflet";
-import { REALM_CENTER, REALM_ZOOM, type FiefControl } from "@sot/core";
-import type { ThroneDTO } from "@/lib/api";
+import type { RealmDTO, ThroneDTO } from "@/lib/api";
+import { PLACES_MIN_ZOOM, squaresIn, usePlaces } from "@/lib/places";
+import { rememberView, useStartView, type View } from "@/lib/startView";
 import { Basemap } from "@/components/map/Basemap";
 import { FiefLayer } from "@/components/map/FiefLayer";
 import { ThroneLayer } from "@/components/map/ThroneLayer";
+import { useMapZoom } from "@/components/map/useMapZoom";
 import { YouMarker } from "@/components/map/YouMarker";
 
 export interface FlyTarget {
@@ -26,17 +28,14 @@ function FlyToController({ target, onFlown }: { target: FlyTarget | null; onFlow
   return null;
 }
 
-/** Where the map was left, so switching tabs doesn't lose your place. Lives as
- * long as the page does; a reload starts back at the Realm's center. */
-let lastView: { center: [number, number]; zoom: number } | null = null;
-
 function RememberView() {
   const map = useMap();
   useEffect(() => {
     const save = () => {
       const { lat, lng } = map.getCenter();
-      lastView = { center: [lat, lng], zoom: map.getZoom() };
+      rememberView({ center: [lat, lng], zoom: map.getZoom() });
     };
+    save();
     map.on("moveend", save);
     return () => {
       map.off("moveend", save);
@@ -44,6 +43,74 @@ function RememberView() {
   }, [map]);
   return null;
 }
+
+/** A better starting point that turned up after the map opened. Ignored once
+ * the player has moved the map themselves. */
+function LateStart({ late }: { late: View | null }) {
+  const map = useMap();
+  const touched = useRef(false);
+  useMapEvents({
+    dragstart: () => { touched.current = true; },
+    click: () => { touched.current = true; },
+    zoomstart: () => { touched.current = true; },
+  });
+  useEffect(() => {
+    if (late && !touched.current) map.setView(late.center, late.zoom, { animate: false });
+  }, [late, map]);
+  return null;
+}
+
+/** Which map squares are on screen. Changes only when the set of squares does. */
+function useSquares() {
+  const map = useMap();
+  const read = useCallback(
+    () => (map.getZoom() < PLACES_MIN_ZOOM ? [] : squaresIn(map.getBounds())),
+    [map]
+  );
+  const [squares, setSquares] = useState(read);
+  const update = useCallback(() => {
+    setSquares((old) => {
+      const next = read();
+      const key = (list: typeof next) => list.map((s) => `${s.x}/${s.y}`).sort().join();
+      return key(old) === key(next) ? old : next;
+    });
+  }, [read]);
+  useMapEvents({ moveend: update, zoomend: update, resize: update });
+  return squares;
+}
+
+/** Thrones, everyday places and territory, all laid out together. */
+function Pieces({
+  realm, selected, addMode, onSelectThrone, onSelectFief,
+}: {
+  realm: RealmDTO | null;
+  selected: ThroneDTO | null;
+  addMode: boolean;
+  onSelectThrone: (throne: ThroneDTO) => void;
+  onSelectFief: (fiefId: string) => void;
+}) {
+  const { zoom } = useMapZoom();
+  const places = usePlaces(useSquares(), zoom, realm);
+  const pieces = useMemo(() => {
+    const all = [...(realm?.thrones ?? []), ...places];
+    // A place picked by Nearest Worthy may be too small to show at this zoom.
+    return selected && !all.some((t) => t.id === selected.id) ? [...all, selected] : all;
+  }, [realm, places, selected]);
+  const select = useCallback(
+    (id: string) => {
+      const throne = pieces.find((t) => t.id === id);
+      if (throne) onSelectThrone(throne);
+    },
+    [pieces, onSelectThrone]
+  );
+  return (
+    <>
+      <FiefLayer thrones={pieces} fiefs={realm?.fiefs ?? NO_FIEFS} addMode={addMode} onSelectFief={onSelectFief} />
+      <ThroneLayer thrones={pieces} selectedThroneId={selected?.id ?? null} addMode={addMode} onSelectThrone={select} />
+    </>
+  );
+}
+const NO_FIEFS: RealmDTO["fiefs"] = [];
 
 /** The throne card covers the lower part of a phone screen. Slide the map so the
  * throne you tapped stays in view above it. */
@@ -84,10 +151,9 @@ function ClickHandler({
 }
 
 export interface RealmMapProps {
-  thrones: ThroneDTO[];
-  fiefs: FiefControl[];
-  selectedThroneId: string | null;
-  onSelectThrone: (id: string) => void;
+  realm: RealmDTO | null;
+  selected: ThroneDTO | null;
+  onSelectThrone: (throne: ThroneDTO) => void;
   onSelectFief: (fiefId: string) => void;
   onBackgroundClick: () => void;
   addMode: boolean;
@@ -98,9 +164,8 @@ export interface RealmMapProps {
 }
 
 export default function RealmMap({
-  thrones,
-  fiefs,
-  selectedThroneId,
+  realm,
+  selected,
   onSelectThrone,
   onSelectFief,
   onBackgroundClick,
@@ -109,10 +174,18 @@ export default function RealmMap({
   flyTarget,
   onFlown,
 }: RealmMapProps) {
+  const { start, late } = useStartView();
+  if (!start) {
+    return (
+      <div className="flex h-full items-center justify-center font-mono text-[17px] text-ink-soft">
+        Finding your spot on the map…
+      </div>
+    );
+  }
   return (
     <MapContainer
-      center={lastView?.center ?? REALM_CENTER}
-      zoom={lastView?.zoom ?? REALM_ZOOM}
+      center={start.center}
+      zoom={start.zoom}
       scrollWheelZoom
       zoomControl={false}
       attributionControl={false}
@@ -121,16 +194,17 @@ export default function RealmMap({
       {/* Top corner: the bottom of the map belongs to the buttons. */}
       <AttributionControl position="topright" prefix={false} />
       <Basemap />
-      <FiefLayer thrones={thrones} fiefs={fiefs} addMode={addMode} onSelectFief={onSelectFief} />
-      <ThroneLayer
-        thrones={thrones}
-        selectedThroneId={selectedThroneId}
+      <Pieces
+        realm={realm}
+        selected={selected}
         addMode={addMode}
         onSelectThrone={onSelectThrone}
+        onSelectFief={onSelectFief}
       />
       <YouMarker />
       <RememberView />
-      <KeepSelectedInView throne={flyTarget ? null : thrones.find((x) => x.id === selectedThroneId) ?? null} />
+      <LateStart late={late} />
+      <KeepSelectedInView throne={flyTarget ? null : selected} />
       <ClickHandler addMode={addMode} onAddClick={onMapClick} onBackgroundClick={onBackgroundClick} />
       <FlyToController target={flyTarget} onFlown={onFlown} />
     </MapContainer>

@@ -41,6 +41,7 @@ interface StoreContextValue {
   submitRating: (input: { throneId: string; verdict: 1 | 2 | 3 | 4 | 5; tags: string[]; testimony: string; verified: boolean }) => Promise<{ testimonyBlocked: boolean; queued: boolean; blessed: boolean }>;
   addThrone: (input: { name: string; lat: number; lng: number; category: ThroneCategory; amenities: Amenities; publicAccessAttested: boolean }) => Promise<void>;
   confirmThrone: (throneId: string) => Promise<void>;
+  reportNoRestroom: (throneId: string) => Promise<void>;
   equipCosmetic: (category: string, sku: string | null) => Promise<void>;
 }
 
@@ -207,6 +208,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       },
       addThrone: (input) => mutate(() => api.addThrone(input)),
+      reportNoRestroom: (throneId) => mutate(() => api.noRestroom(throneId)),
       confirmThrone: (throneId) => mutate(() => api.confirmThrone(throneId)),
       equipCosmetic: async (category: string, sku: string | null) => {
         const { equipped } = await api.equipCosmetic(category, sku);

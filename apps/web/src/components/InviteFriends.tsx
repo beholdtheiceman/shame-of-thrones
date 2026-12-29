@@ -28,7 +28,7 @@ function readSent(): Sent[] {
 
 function message(code: string): string {
   return (
-    "I'm making a game where you rate Raleigh's public restrooms and fight for territory. Want to try it? " +
+    "I'm making a game where you rate public restrooms and fight for territory. Want to try it? " +
     `Open this on your phone and sign in with Google. The link works for one person: ${inviteUrl(window.location.origin, code)}`
   );
 }

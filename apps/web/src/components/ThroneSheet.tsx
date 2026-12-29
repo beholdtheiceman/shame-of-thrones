@@ -5,16 +5,15 @@ import { api, ApiError, type ThroneDTO } from "@/lib/api";
 import { HOUSE_BY_ID, THRONE_CATEGORY_LABEL, cosmeticBySku } from "@sot/core";
 import { BannerCrest } from "./BannerCrest";
 import { CloseButton } from "./FiefCard";
+import { NoRestroom } from "./NoRestroom";
 import { PixelImg } from "./PixelImg";
 import { KEEP_SPRITE, SHIELD_SPRITE, THRONE_SPRITE } from "@/components/map/sprites";
 import { useCopy, usePlainSpeech } from "@/lib/copy";
 import { firstBonusOpen } from "@/lib/firstRating";
 import { displayTier, INFLUENCE, scoreBand } from "@sot/core";
 import { useStore } from "@/lib/store";
-import { haversineMeters } from "@sot/core";
 import { useNow } from "@/lib/useNow";
 import { useEscape } from "@/lib/useEscape";
-import type { Throne } from "@sot/core";
 import { ReportModal } from "./ReportModal";
 import { SignInGate } from "./SignInGate";
 import { SittingFlow } from "./SittingFlow";
@@ -50,13 +49,14 @@ export function ThroneSheet({
   const now = useNow();
 
   const loadPhotos = useCallback(async () => {
+    if (throne.place) return; // nothing is stored about it yet
     try {
       const result = await api.listPhotos(throne.id);
       setPhotos(result.photos);
     } catch {
       setPhotos([]);
     }
-  }, [throne.id]);
+  }, [throne.id, throne.place]);
 
   useEffect(() => { void loadPhotos(); }, [loadPhotos]);
 
@@ -114,7 +114,9 @@ export function ThroneSheet({
   const mine = state.profile ? SHIELD_SPRITE[state.profile.houseId] : null;
   const approved = photos.filter((p) => p.status === "approved");
   const waiting = photos.filter((p) => p.mine && p.status !== "approved");
-  const canReport = state.authStatus === "ready";
+  const canReport = state.authStatus === "ready" && !throne.place;
+  const rumored = throne.status === "rumored" && !throne.settled;
+  const unproven = throne.listed && !everVisited && state.authStatus === "ready";
 
   return (
     <div
@@ -157,7 +159,7 @@ export function ThroneSheet({
             </div>
 
             <ul className="flex flex-wrap gap-2">
-              {throne.status === "rumored" ? (
+              {rumored ? (
                 <Chip className="bg-brass/20 text-brass-strong">{t("rumored")}</Chip>
               ) : everVisited ? (
                 <Chip className="bg-emerald/20 text-emerald">{t("verifiedChip")}</Chip>
@@ -171,7 +173,7 @@ export function ThroneSheet({
             </ul>
 
             {throne.status === "verified" && !everVisited && score === null && (
-              <p className="-mt-1 font-mono text-[17px] leading-tight text-ink-soft">{t("unvisitedNote")}</p>
+              <p className="-mt-1 font-mono text-[17px] leading-tight text-ink-soft">{t(throne.place ? "mayHaveOne" : "unvisitedNote")}</p>
             )}
 
             {firstBonusOpen(state.realm?.ratings ?? [], throne.id) && (
@@ -197,6 +199,7 @@ export function ThroneSheet({
                 {t("confirmThrone")}
               </button>
             )}
+            {unproven && <NoRestroom throne={throne} onGone={onClose} />}
             {showSignInGate && <SignInGate />}
             {confirmError && <p className="font-mono text-[17px] text-crimson-strong">{confirmError}</p>}
 
@@ -296,8 +299,4 @@ function ReportLink({ onClick, label }: { onClick: () => void; label: string }) 
       {label}
     </button>
   );
-}
-
-export function isWithinProximity(throne: Throne, lat: number, lng: number): boolean {
-  return haversineMeters({ lat: throne.lat, lng: throne.lng }, { lat, lng }) <= 75;
 }

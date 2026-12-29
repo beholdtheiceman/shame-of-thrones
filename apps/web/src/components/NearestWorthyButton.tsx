@@ -1,68 +1,56 @@
 "use client";
 
 import { useState } from "react";
-import { REALM_CENTER } from "@sot/core";
 import { haversineMeters } from "@sot/core";
-import { recordMetric } from "@/lib/api";
+import { recordMetric, type ThroneDTO } from "@/lib/api";
 import { useCopy } from "@/lib/copy";
+import { locate, type Here } from "@/lib/here";
+import { placesNear } from "@/lib/places";
 import { useStore } from "@/lib/store";
 
-export function NearestWorthyButton({
-  onFound,
-}: {
-  onFound: (throneId: string, coords: [number, number]) => void;
-}) {
+/** Farther than this, a good rating isn't worth the trip. */
+const WORTHY_WITHIN_M = 8_000;
+
+function nearest(here: Here, thrones: ThroneDTO[], within = Infinity): ThroneDTO | null {
+  let best: ThroneDTO | null = null;
+  let bestDist = within;
+  for (const throne of thrones) {
+    const d = haversineMeters(here, throne);
+    if (d < bestDist) {
+      bestDist = d;
+      best = throne;
+    }
+  }
+  return best;
+}
+
+export function NearestWorthyButton({ onFound }: { onFound: (throne: ThroneDTO) => void }) {
   const { state } = useStore();
   const t = useCopy();
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  function locateAndPick(origin: { lat: number; lng: number }, usedFallback: boolean) {
-    const thrones = state.realm?.thrones ?? [];
-    const worthy = thrones.filter((t) => t.score !== null && t.score >= 3.5);
-    const pool = worthy.length > 0 ? worthy : thrones;
-
-    let best = pool[0];
-    let bestDist = Infinity;
-    for (const t of pool) {
-      const d = haversineMeters(origin, { lat: t.lat, lng: t.lng });
-      if (d < bestDist) {
-        bestDist = d;
-        best = t;
-      }
-    }
-    if (!best) {
-      // No throne to send the user to — the NWT could not succeed.
-      void recordMetric("nwt_outcome", { success: false });
-      setBusy(false);
-      return;
-    }
-    void recordMetric("nwt_outcome", { success: true });
-    setNotice(
-      usedFallback
-        ? "Location unavailable — showing the Realm's most acclaimed throne instead."
-        : null
-    );
-    onFound(best.id, [best.lat, best.lng]);
-    setBusy(false);
-  }
-
-  function handleClick() {
+  async function handleClick() {
     setBusy(true);
     setNotice(null);
-    if (!("geolocation" in navigator)) {
-      locateAndPick({ lat: REALM_CENTER[0], lng: REALM_CENTER[1] }, true);
-      return;
+    try {
+      const here = await locate();
+      const thrones = state.realm?.thrones ?? [];
+      let found = nearest(here, thrones.filter((x) => x.score !== null && x.score >= 3.5), WORTHY_WITHIN_M);
+      if (!found) {
+        // Nothing players vouch for nearby: the closest place likely to have one.
+        const places = await placesNear(here.lat, here.lng, state.realm);
+        const unrated = [...thrones.filter((x) => x.score === null), ...places];
+        found = nearest(here, unrated, WORTHY_WITHIN_M);
+        setNotice(found ? t("nearestUnrated") : t("nearestNone"));
+      }
+      void recordMetric("nwt_outcome", { success: found !== null });
+      if (found) onFound(found);
+    } catch (e) {
+      setNotice(t(e === "blocked" || e === "off" ? "locateBlocked" : "locateFailed"));
+    } finally {
+      setBusy(false);
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) =>
-        locateAndPick(
-          { lat: pos.coords.latitude, lng: pos.coords.longitude },
-          false
-        ),
-      () => locateAndPick({ lat: REALM_CENTER[0], lng: REALM_CENTER[1] }, true),
-      { timeout: 6000 }
-    );
   }
 
   return (
@@ -77,7 +65,7 @@ export function NearestWorthyButton({
       )}
       <button
         type="button"
-        onClick={handleClick}
+        onClick={() => void handleClick()}
         disabled={busy}
         className="pixel-btn pointer-events-auto h-full min-h-[54px] w-full px-3 py-2 font-display text-[11px] leading-relaxed"
       >

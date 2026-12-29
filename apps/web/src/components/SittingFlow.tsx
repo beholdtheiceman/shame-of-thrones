@@ -7,9 +7,9 @@ import { useCopy, usePlainSpeech } from "@/lib/copy";
 import { haversineMeters } from "@sot/core";
 import { RATING_TAGS } from "@sot/core";
 import { useStore } from "@/lib/store";
-import type { Throne } from "@sot/core";
+import type { ThroneDTO } from "@/lib/api";
 import { equippedFor, HOUSE_BY_ID } from "@sot/core";
-import { INFLUENCE } from "@sot/core";
+import { INFLUENCE, proximityRadius } from "@sot/core";
 import { firstBonusOpen } from "@/lib/firstRating";
 import { SignInGate } from "./SignInGate";
 import { BannerCrest } from "./BannerCrest";
@@ -21,7 +21,7 @@ export function SittingFlow({
   onCancel,
   onSubmitted,
 }: {
-  throne: Throne;
+  throne: ThroneDTO;
   onCancel: () => void;
   onSubmitted: () => void;
 }) {
@@ -45,6 +45,8 @@ export function SittingFlow({
 
   const bonusOpen = firstBonusOpen(state.realm?.ratings ?? [], throne.id);
 
+  const radius = proximityRadius(throne);
+
   const checkLocation = useCallback(() => {
     if (!("geolocation" in navigator)) {
       window.setTimeout(() => setProximity("denied"), 0);
@@ -56,13 +58,13 @@ export function SittingFlow({
           { lat: throne.lat, lng: throne.lng },
           { lat: pos.coords.latitude, lng: pos.coords.longitude }
         );
-        setProximity(meters <= 75 ? "verified" : "hearsay");
+        setProximity(meters <= radius ? "verified" : "hearsay");
       },
       () => setProximity("denied"),
       // 75 m is tight for Wi-Fi positioning alone, and the bonus depends on it.
       { enableHighAccuracy: true, timeout: 10_000 }
     );
-  }, [throne.lat, throne.lng]);
+  }, [throne.lat, throne.lng, radius]);
 
   useEffect(() => {
     if (state.authStatus === "anonymous") return;
@@ -132,7 +134,7 @@ export function SittingFlow({
       <p className="mt-2 font-mono text-[14px] leading-snug text-ink-faint">
         {proximity === "checking" && "Confirming your location…"}
         {proximity === "verified" && (
-          <span className="text-emerald">✓ Verified — you&rsquo;re within 75m</span>
+          <span className="text-emerald">✓ Verified — you&rsquo;re here</span>
         )}
         {proximity === "hearsay" && (
           <span className="text-brass">

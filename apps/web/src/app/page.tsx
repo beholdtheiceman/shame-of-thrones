@@ -20,7 +20,9 @@ import { Standings } from "@/components/Standings";
 import { TabBar, type TabId } from "@/components/TabBar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ThroneSheet } from "@/components/ThroneSheet";
-import { HOUSE_BY_ID, REALM_NAME } from "@sot/core";
+import { HOUSE_BY_ID } from "@sot/core";
+import { LocateButton } from "@/components/map/LocateButton";
+import type { ThroneDTO } from "@/lib/api";
 import { fiefCenter } from "@sot/core";
 import { SHIELD_SPRITE } from "@/components/map/sprites";
 import type { FlyTarget } from "@/components/RealmMap";
@@ -41,12 +43,14 @@ const RealmMap = dynamic(() => import("@/components/RealmMap"), {
 /** A whole fief fits a phone at 14; 17 is close enough to walk to a throne. */
 const FIEF_ZOOM = 14;
 const THRONE_ZOOM = 17;
+/** A few blocks around you, with every shop showing. */
+const HERE_ZOOM = 16;
 
 export default function Home() {
   const { state } = useStore();
   const t = useCopy();
   const [activeTab, setActiveTab] = useState<TabId>("realm");
-  const [selectedThroneId, setSelectedThroneId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<ThroneDTO | null>(null);
   const [selectedFiefId, setSelectedFiefId] = useState<string | null>(null);
   const [addMode, setAddMode] = useState(false);
   const [pendingCoords, setPendingCoords] = useState<{ lat: number; lng: number } | null>(
@@ -54,6 +58,10 @@ export default function Home() {
   );
   const [flyTarget, setFlyTarget] = useState<FlyTarget | null>(null);
   const onFlown = useCallback(() => setFlyTarget(null), []);
+  const selectThrone = useCallback((throne: ThroneDTO) => {
+    setPicked(throne);
+    setSelectedFiefId(null);
+  }, []);
   const [showSignIn, setShowSignIn] = useState(false);
   const invite = useInvite();
   const [inviteWaved, setInviteWaved] = useState(false);
@@ -63,11 +71,15 @@ export default function Home() {
     else rememberInvite(invite);
   }, [invite, state.authStatus]);
   const greetInvite = !!invite && !inviteWaved && state.authStatus === "anonymous" && !state.offline;
-  const thrones = state.realm?.thrones ?? [];
 
   const selectedThrone = useMemo(
-    () => thrones.find((x) => x.id === selectedThroneId) ?? null,
-    [thrones, selectedThroneId]
+    () =>
+      picked &&
+      // Rating an everyday place turns it into a throne with an id of its own.
+      ((state.realm?.thrones ?? []).find(
+        (x) => x.id === picked.id || (picked.placeId && x.placeId === picked.placeId)
+      ) ?? (picked.place ? picked : null)),
+    [state.realm?.thrones, picked]
   );
   const selectedFief = useMemo(
     () => (state.realm?.fiefs ?? []).find((f) => f.fiefId === selectedFiefId) ?? null,
@@ -87,14 +99,14 @@ export default function Home() {
       <header className="flex min-h-[60px] shrink-0 items-center justify-between border-b-4 border-vellum-line bg-vellum-raised pl-3.5 pr-3">
         <div className="min-w-0">
           <h1 className="font-display text-[8px] leading-[1.3] text-brass min-[350px]:whitespace-nowrap min-[380px]:text-[9px] min-[420px]:text-[11px]">Shame of Thrones</h1>
-          <p className="mt-1.5 truncate font-mono text-[17px] leading-none text-ink-soft">{REALM_NAME}</p>
+          <p className="mt-1.5 truncate font-mono text-[17px] leading-none text-ink-soft">{house ? house.name : t("tagline")}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <PlainSpeechToggle />
           <ThemeToggle />
           <NotificationInbox onOpenFief={(fiefId) => {
             setActiveTab("realm");
-            setSelectedThroneId(null);
+            setPicked(null);
             setSelectedFiefId(fiefId);
             setFlyTarget({ center: fiefCenter(fiefId), zoom: FIEF_ZOOM });
           }} />
@@ -137,16 +149,12 @@ export default function Home() {
                 otherwise draw territory over the buttons that float on the map. */}
             <div className="isolate h-full w-full">
             <RealmMap
-              thrones={thrones}
-              fiefs={state.realm?.fiefs ?? []}
-              selectedThroneId={selectedThroneId}
-              onSelectThrone={(id) => {
-                setSelectedThroneId(id);
-                setSelectedFiefId(null);
-              }}
+              realm={state.realm}
+              selected={selectedThrone}
+              onSelectThrone={selectThrone}
               onSelectFief={(id) => {
                 setSelectedFiefId(id);
-                setSelectedThroneId(null);
+                setPicked(null);
               }}
               onBackgroundClick={() => setSelectedFiefId(null)}
               addMode={addMode}
@@ -170,12 +178,15 @@ export default function Home() {
 
             {!selectedFiefId && (
               <div className="pointer-events-none absolute inset-x-3 bottom-4 mx-auto max-w-md">
+              <LocateButton
+                onLocated={({ lat, lng }) => setFlyTarget({ center: [lat, lng], zoom: HERE_ZOOM })}
+              />
               {!addMode && <OpeningDay />}
               <div className="flex items-stretch gap-2.5">
                 <NearestWorthyButton
-                  onFound={(id, coords) => {
-                    setSelectedThroneId(id);
-                    setFlyTarget({ center: coords, zoom: THRONE_ZOOM });
+                  onFound={(throne) => {
+                    setPicked(throne);
+                    setFlyTarget({ center: [throne.lat, throne.lng], zoom: THRONE_ZOOM });
                   }}
                 />
                 <AddThroneToggle
@@ -228,7 +239,7 @@ export default function Home() {
       <TabBar active={activeTab} onChange={(tab) => { setActiveTab(tab); setSelectedFiefId(null); }} />
 
       {selectedThrone && (
-        <ThroneSheet throne={selectedThrone} onClose={() => setSelectedThroneId(null)} />
+        <ThroneSheet throne={selectedThrone} onClose={() => setPicked(null)} />
       )}
 
       {pendingCoords && (
