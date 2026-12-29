@@ -7,6 +7,9 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
  * hardcoded strings byte-for-byte. */
 export const COPY = {
   signIn: { themed: "Sign in", plain: "Sign in" },
+  invitedTitle: { themed: "You have been summoned to the Realm.", plain: "You're invited to Shame of Thrones." },
+  invitedBody: { themed: "Rate Raleigh's public restrooms and win territory for your House. Sign in and your invite code is filled in for you.", plain: "Rate Raleigh's public restrooms and win areas for your team. Sign in and your invite code is filled in for you." },
+  openInBrowser: { themed: "Google won't sign you in from inside this app. Open this page in Chrome or Safari, then sign in.", plain: "Google won't sign you in from inside this app. Open this page in Chrome or Safari, then sign in." },
   signOut: { themed: "Sign out", plain: "Sign out" },
   signInPrompt: { themed: "Sign in to pledge to a House, rate thrones and win land.", plain: "Sign in to join a team, and to rate or add restrooms." },
   openingTitle: { themed: "These lands are uncharted, brave traveler.", plain: "Most restrooms here have no ratings yet." },

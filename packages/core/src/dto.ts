@@ -49,6 +49,9 @@ export interface MeDTO {
   streak?: { weeks: number; thisWeekActive: boolean };
   ageGate?: { confirmed: boolean; locked: boolean };
   cosmetics?: { owned: string[]; equipped: Equipped };
+  /** Sent before a profile exists: whether sign-up needs an invite code. */
+  inviteRequired?: boolean;
+  moderator?: boolean;
 }
 
 export interface StandingsDTO {

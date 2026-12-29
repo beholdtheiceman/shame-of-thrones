@@ -18,3 +18,9 @@ function group(rand: () => number): string {
 export function generateInviteCode(rand: () => number = Math.random): string {
   return `SOT-${group(rand)}-${group(rand)}`;
 }
+
+/** People type codes in lowercase, with spaces, or without the dashes. */
+export function normalizeInviteCode(raw: string): string {
+  const m = /^SOT(.{4})(.{4})$/.exec(raw.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+  return m ? `SOT-${m[1]}-${m[2]}` : raw.trim().toUpperCase();
+}

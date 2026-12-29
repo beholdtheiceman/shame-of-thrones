@@ -12,6 +12,8 @@ export async function GET() {
   const sub = info.kind === "user" ? info.user.googleSubject : info.googleSubject;
   const ageGate = await ageGateStatus(sub);
 
-  if (info.kind === "no_profile") return NextResponse.json({ profile: null, ageGate });
+  if (info.kind === "no_profile") return NextResponse.json({
+    profile: null, ageGate, inviteRequired: process.env.BETA_INVITE_REQUIRED === "true",
+  });
   return NextResponse.json({ ...(await mePayload(info.user.id)), ageGate });
 }

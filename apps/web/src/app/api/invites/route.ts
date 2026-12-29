@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { generateInviteCode } from "@sot/core";
 import { db } from "@/db/client";
-import { invites } from "@/db/schema";
+import { invites, users } from "@/db/schema";
 import { sessionInfo } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
@@ -47,9 +47,14 @@ export async function GET(req: Request) {
   }
 
   const cohortFilter = new URL(req.url).searchParams.get("cohort");
+  const query = () =>
+    db.select({
+      id: invites.id, code: invites.code, cohort: invites.cohort, redeemedBy: invites.redeemedBy,
+      redeemedAt: invites.redeemedAt, createdAt: invites.createdAt, redeemedByName: users.displayName,
+    }).from(invites).leftJoin(users, eq(invites.redeemedBy, users.id));
   const rows = await (cohortFilter
-    ? db.select().from(invites).where(eq(invites.cohort, cohortFilter)).orderBy(desc(invites.createdAt))
-    : db.select().from(invites).orderBy(desc(invites.createdAt)));
+    ? query().where(eq(invites.cohort, cohortFilter)).orderBy(desc(invites.createdAt))
+    : query().orderBy(desc(invites.createdAt)));
 
   const redeemed = rows.filter((r) => r.redeemedBy !== null).length;
   return NextResponse.json({
@@ -58,6 +63,7 @@ export async function GET(req: Request) {
       code: r.code,
       cohort: r.cohort,
       redeemed: r.redeemedBy !== null,
+      redeemedByName: r.redeemedByName,
       redeemedAt: r.redeemedAt?.getTime() ?? null,
       createdAt: r.createdAt.getTime(),
     })),

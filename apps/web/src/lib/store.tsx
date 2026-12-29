@@ -10,6 +10,8 @@ import type { Amenities, HouseId, ThroneCategory } from "@sot/core";
 export type AuthStatus = "loading" | "anonymous" | "needs_profile" | "ready";
 
 export interface StoreState {
+  inviteRequired: boolean;
+  moderator: boolean;
   authStatus: AuthStatus;
   profile: MeDTO["profile"];
   rank: MeDTO["rank"] | null;
@@ -65,6 +67,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<StoreState>({
     authStatus: "loading", profile: null, rank: null, streak: null, cosmetics: null, ageGate: null, realm: null, error: null,
     notifications: { notifications: [], unreadCount: 0 },
+    inviteRequired: false, moderator: false,
     offline: false, snapshotSavedAt: null, queuedCount: pending().length, queueDropped: false,
   });
   const refreshing = useRef(false);
@@ -93,6 +96,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         streak: me?.streak ?? null,
         cosmetics: me?.cosmetics ?? null,
         ageGate: me?.ageGate ?? null,
+        inviteRequired: me?.inviteRequired ?? false,
+        moderator: me?.moderator ?? false,
         notifications: notificationData ?? { notifications: [], unreadCount: 0 },
         authStatus: me === null ? "anonymous" : me.profile === null ? "needs_profile" : "ready",
         error: null,

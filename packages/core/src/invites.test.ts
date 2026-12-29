@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateInviteCode, INVITE_ALPHABET } from "./invites";
+import { generateInviteCode, INVITE_ALPHABET, normalizeInviteCode } from "./invites";
 
 /** Deterministic PRNG for reproducible tests. */
 function seeded(seed: number): () => number {
@@ -35,5 +35,16 @@ describe("generateInviteCode", () => {
 
   it("is deterministic for the same rand stream", () => {
     expect(generateInviteCode(seeded(99))).toBe(generateInviteCode(seeded(99)));
+  });
+});
+
+describe("normalizeInviteCode", () => {
+  it("accepts lowercase, spaces and missing dashes", () => {
+    for (const typed of ["SOT-7K2M-QW9P", "sot-7k2m-qw9p", " sot 7k2m qw9p ", "sot7k2mqw9p"]) {
+      expect(normalizeInviteCode(typed)).toBe("SOT-7K2M-QW9P");
+    }
+  });
+  it("leaves anything else to fail the lookup", () => {
+    expect(normalizeInviteCode(" nope ")).toBe("NOPE");
   });
 });

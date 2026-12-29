@@ -46,6 +46,14 @@ describe("createProfile beta gate", () => {
     expect(redeemed.redeemedAt).not.toBeNull();
   });
 
+  it("flag on, code typed in lowercase without dashes: still works", async () => {
+    process.env.BETA_INVITE_REQUIRED = "true";
+    const inviter = await makeUser({ role: "moderator" });
+    await makeInvite(inviter.id, "SOT-7K2M-QW9P");
+    const user = await createProfile("g-low", "LowerCase", "flush", "sot 7k2mqw9p");
+    expect(user.cohort).toBe("brooklyn");
+  });
+
   it("flag on, already-redeemed code: rejects with 403 (not found among unredeemed)", async () => {
     process.env.BETA_INVITE_REQUIRED = "true";
     const inviter = await makeUser({ role: "moderator" });

@@ -4,7 +4,7 @@ import { influenceEvents, invites, ledgerEntries, ratings, thrones, users } from
 import { HOUSE_BY_ID } from "@sot/core";
 import { HOUSE_SWITCH_WINDOW_MS } from "@sot/core";
 import { currentStreak, earnedBadges } from "@sot/core";
-import { lifetimeXp, rankForXp } from "@sot/core";
+import { lifetimeXp, normalizeInviteCode, rankForXp } from "@sot/core";
 import { normalizeEquipped, type Equipped } from "@sot/core";
 import type { HouseId } from "@sot/core";
 import { normalizedNotifyPrefs } from "./notifications";
@@ -32,9 +32,9 @@ export async function createProfile(
   let invite: typeof invites.$inferSelect | undefined;
   if (betaRequired) {
     invite = await db.query.invites.findFirst({
-      where: and(eq(invites.code, inviteCode ?? ""), isNull(invites.redeemedBy)),
+      where: and(eq(invites.code, normalizeInviteCode(inviteCode ?? "")), isNull(invites.redeemedBy)),
     });
-    if (!invite) throw new ProfileError("a valid invite is required for the closed beta", 403);
+    if (!invite) throw new ProfileError("that invite code isn't right, or it's already been used", 403);
   }
 
   try {
@@ -122,5 +122,6 @@ export async function mePayload(userId: string) {
     rank: rankForXp(xp),
     streak,
     cosmetics: { owned, equipped },
+    moderator: user.role === "moderator",
   };
 }

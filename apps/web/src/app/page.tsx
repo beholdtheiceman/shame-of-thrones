@@ -25,6 +25,7 @@ import { fiefCenter } from "@sot/core";
 import { SHIELD_SPRITE } from "@/components/map/sprites";
 import type { FlyTarget } from "@/components/RealmMap";
 import { useCopy } from "@/lib/copy";
+import { forgetInvite, rememberInvite, useInvite } from "@/lib/inviteLink";
 import { useEscape } from "@/lib/useEscape";
 import { useStore } from "@/lib/store";
 
@@ -54,6 +55,14 @@ export default function Home() {
   const [flyTarget, setFlyTarget] = useState<FlyTarget | null>(null);
   const onFlown = useCallback(() => setFlyTarget(null), []);
   const [showSignIn, setShowSignIn] = useState(false);
+  const invite = useInvite();
+  const [inviteWaved, setInviteWaved] = useState(false);
+  useEffect(() => {
+    if (!invite) return;
+    if (state.authStatus === "ready") forgetInvite();
+    else rememberInvite(invite);
+  }, [invite, state.authStatus]);
+  const greetInvite = !!invite && !inviteWaved && state.authStatus === "anonymous" && !state.offline;
   const thrones = state.realm?.thrones ?? [];
 
   const selectedThrone = useMemo(
@@ -226,8 +235,8 @@ export default function Home() {
         <AddThroneForm coords={pendingCoords} onClose={() => setPendingCoords(null)} />
       )}
 
-      {showSignIn && (
-        <SignInOverlay onClose={() => setShowSignIn(false)} />
+      {(showSignIn || greetInvite) && (
+        <SignInOverlay onClose={() => { setShowSignIn(false); setInviteWaved(true); }} />
       )}
     </div>
   );

@@ -230,6 +230,17 @@ export function ProfilePanel() {
         </div>
       </div>
 
+      {state.moderator && (
+        <div className="mt-6 grid grid-cols-2 gap-2.5">
+          <Link href="/invites" className="pixel-chip bg-brass py-3 text-center font-mono text-[17px] text-on-brass">
+            Invite friends
+          </Link>
+          <Link href="/moderation" className="pixel-chip bg-vellum py-3 text-center font-mono text-[17px] text-ink">
+            Review queue
+          </Link>
+        </div>
+      )}
+
       <button
         type="button"
         onClick={() => void signOut()}

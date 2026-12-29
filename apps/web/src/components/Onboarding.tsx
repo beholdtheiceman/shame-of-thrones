@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ApiError } from "@/lib/api";
 import { HOUSES } from "@sot/core";
 import { useCopy } from "@/lib/copy";
+import { forgetInvite, useInvite } from "@/lib/inviteLink";
 import { useStore } from "@/lib/store";
 import type { HouseId } from "@sot/core";
 import { SignInGate } from "./SignInGate";
@@ -13,12 +13,14 @@ export function Onboarding() {
   const { state, setProfile } = useStore();
   const t = useCopy();
   const [name, setName] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
+  const invited = useInvite();
+  const [typedCode, setInviteCode] = useState<string | null>(null);
+  const inviteCode = typedCode ?? invited ?? "";
   const [houseId, setHouseId] = useState<HouseId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const canSubmit = name.trim().length >= 2 && houseId !== null;
+  const canSubmit = name.trim().length >= 2 && houseId !== null && (!state.inviteRequired || inviteCode.trim() !== "");
 
   async function handleSubmit() {
     if (!canSubmit || !houseId) return;
@@ -26,14 +28,9 @@ export function Onboarding() {
     setError(null);
     try {
       await setProfile(name.trim(), houseId, inviteCode.trim() || undefined);
+      forgetInvite();
     } catch (e) {
-      setError(
-        e instanceof ApiError && e.status === 409
-          ? "that name is already sworn to another"
-          : e instanceof Error
-            ? e.message
-            : t("connectionError")
-      );
+      setError(e instanceof Error ? e.message : t("connectionError"));
     } finally {
       setSubmitting(false);
     }
@@ -117,12 +114,12 @@ export function Onboarding() {
         </div>
 
         <label className="mt-5 block font-mono text-[13px] uppercase tracking-wide text-ink-faint">
-          Invite code (if you have one)
+          {state.inviteRequired ? "Invite code" : "Invite code (if you have one)"}
         </label>
         <input
           value={inviteCode}
           onChange={(e) => setInviteCode(e.target.value)}
-          placeholder="Present your token of passage — SOT-XXXX-XXXX"
+          placeholder="SOT-XXXX-XXXX"
           maxLength={40}
           autoCapitalize="characters"
           className="pixel-panel-flat mt-1.5 w-full px-3 py-2.5 font-mono text-[16px] uppercase text-ink outline-none placeholder:text-ink-faint placeholder:normal-case"
@@ -137,7 +134,7 @@ export function Onboarding() {
           ▸ Press Start
         </button>
         {error && (
-          <p className="mt-3 text-center font-mono text-[13px] text-crimson">{error}</p>
+          <p role="alert" className="mt-3 text-center font-mono text-[17px] text-crimson-strong">{error}</p>
         )}
       </div>
     </div>
