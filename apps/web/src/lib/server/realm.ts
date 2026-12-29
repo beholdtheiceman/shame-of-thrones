@@ -43,6 +43,7 @@ export async function realmPayload(now = Date.now()) {
       score,
       ratingCount: count,
       photoCount: photoCountByThrone.get(t.id) ?? 0,
+      listed: t.source !== null,
     };
   });
 

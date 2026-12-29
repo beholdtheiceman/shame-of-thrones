@@ -1,80 +1,75 @@
 "use client";
 
-import { HOUSE_BY_ID } from "@sot/core";
+import { HOUSE_BY_ID, fiefCardModel, type FiefControl } from "@sot/core";
+import { PixelImg } from "@/components/PixelImg";
+import { SHIELD_SPRITE } from "@/components/map/sprites";
 import { useCopy } from "@/lib/copy";
-import { fiefCardModel, type FiefControl } from "@sot/core";
 import { useEscape } from "@/lib/useEscape";
 
-export function FiefCard({
-  control,
-  onClose,
-}: {
-  control: FiefControl | null;
-  onClose: () => void;
-}) {
+export function FiefCard({ control, onClose }: { control: FiefControl | null; onClose: () => void }) {
   useEscape(onClose);
   const t = useCopy();
   const model = fiefCardModel(control);
   const leader = model.leaderHouseId ? HOUSE_BY_ID[model.leaderHouseId] : null;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[900] flex justify-center px-4">
-      <div role="region" aria-label={t("thisFief")} className="pixel-panel pointer-events-auto w-full max-w-md p-4">
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[900] flex justify-center px-3">
+      <div role="region" aria-label={t("thisFief")} className="pixel-panel pointer-events-auto w-full max-w-md px-[18px] pb-5 pt-[18px]">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="font-mono text-[13px] uppercase tracking-widest text-brass">
-              {t("thisFief")}
-            </p>
-            {leader ? (
-              <p className="mt-1 font-display text-[12px]" style={{ color: leader.colorVar }}>
-                {leader.name} {t("holdsThisLand")}
-              </p>
-            ) : (
-              <p className="mt-1 font-display text-[12px] text-ink-faint">
-                {t("noHouseHolds")}
-              </p>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="min-w-0">
+            <h2
+              className="font-display text-[13px] leading-normal text-ink text-balance"
+              // House colors are too dark for small text; lightened they pass AA.
+              style={leader ? { color: `color-mix(in srgb, ${leader.colorVar} 50%, white)` } : undefined}
+            >
+              {leader ? `${leader.name} ${t("holdsThisLand")}` : t("noHouseHolds")}
+            </h2>
             {model.contested && (
-              <span className="pixel-chip bg-crimson/10 px-2.5 py-1 font-mono text-[12px] uppercase tracking-wide text-crimson-strong">
+              <span className="mt-2 inline-block border-2 border-crimson bg-crimson/20 px-2.5 pb-1.5 pt-1 font-mono text-[18px] leading-none text-crimson-strong">
                 {t("contested")}
               </span>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="pixel-chip shrink-0 bg-vellum px-2.5 py-1 font-mono text-sm text-ink-faint hover:text-ink"
-            >
-              ✕
-            </button>
           </div>
+          <CloseButton onClose={onClose} />
         </div>
 
-        <ul className="mt-3 space-y-2">
-          {model.rows.map((row) => {
-            const house = HOUSE_BY_ID[row.houseId];
-            return (
-              <li key={row.houseId}>
-                <div className="flex items-center justify-between font-mono text-[13px]">
-                  {/* name in standard ink for AA contrast; the bar below carries the house color */}
-                  <span className={row.percent > 0 ? "text-ink-soft" : "text-ink-faint"}>
-                    {house.name}
-                  </span>
-                  <span className="tabular text-ink-soft">{row.percent}%</span>
-                </div>
-                <div className="mt-1 h-2 w-full border border-vellum-line bg-vellum">
-                  <div
-                    className="h-full"
-                    style={{ width: `${row.percent}%`, background: house.colorVar }}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        {model.held ? (
+          <ul className="mt-3.5 space-y-2.5">
+            {model.rows.map((row) => {
+              const house = HOUSE_BY_ID[row.houseId];
+              return (
+                <li key={row.houseId} className="flex items-center gap-3">
+                  <PixelImg {...SHIELD_SPRITE[row.houseId]} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex justify-between font-mono text-[19px] leading-none text-ink">
+                      <span>{house.name}</span>
+                      <span className="tabular">{row.percent}%</span>
+                    </div>
+                    <div className="mt-1 h-2.5 border-2 border-vellum-line bg-vellum">
+                      <div className="h-full" style={{ width: `${row.percent}%`, background: house.colorVar }} />
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-3 font-mono text-[19px] leading-tight text-ink-soft">{t("claimThisLand")}</p>
+        )}
       </div>
     </div>
+  );
+}
+
+export function CloseButton({ onClose }: { onClose: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label="Close"
+      className="pixel-chip flex h-11 w-11 shrink-0 items-center justify-center bg-vellum font-mono text-[24px] leading-none text-ink"
+    >
+      ✕
+    </button>
   );
 }

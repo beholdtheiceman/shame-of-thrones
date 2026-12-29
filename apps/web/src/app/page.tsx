@@ -10,6 +10,7 @@ import { Ledger } from "@/components/Ledger";
 import { NearestWorthyButton } from "@/components/NearestWorthyButton";
 import { NotificationInbox } from "@/components/NotificationInbox";
 import { Onboarding } from "@/components/Onboarding";
+import { OpeningDay } from "@/components/OpeningDay";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { PixelImg } from "@/components/PixelImg";
 import { PlainSpeechToggle } from "@/components/PlainSpeechToggle";
@@ -159,7 +160,9 @@ export default function Home() {
             )}
 
             {!selectedFiefId && (
-              <div className="pointer-events-none absolute inset-x-3 bottom-4 mx-auto flex max-w-md items-stretch gap-2.5">
+              <div className="pointer-events-none absolute inset-x-3 bottom-4 mx-auto max-w-md">
+              {!addMode && <OpeningDay />}
+              <div className="flex items-stretch gap-2.5">
                 <NearestWorthyButton
                   onFound={(id, coords) => {
                     setSelectedThroneId(id);
@@ -176,6 +179,7 @@ export default function Home() {
                     setAddMode((v) => !v);
                   }}
                 />
+              </div>
               </div>
             )}
 

@@ -29,6 +29,8 @@ export interface ThroneDTO {
   category: ThroneCategory; status: "rumored" | "verified";
   amenities: Amenities; addedBy: string; addedAt: number; lastConfirmedAt: number;
   fiefId: string; score: number | null; ratingCount: number; photoCount: number;
+  /** Imported from a public list, not added by a player. */
+  listed?: boolean;
 }
 
 export interface RealmDTO {

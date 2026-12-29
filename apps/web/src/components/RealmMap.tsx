@@ -45,6 +45,26 @@ function RememberView() {
   return null;
 }
 
+/** The throne card covers the lower part of a phone screen. Slide the map so the
+ * throne you tapped stays in view above it. */
+function KeepSelectedInView({ throne }: { throne: ThroneDTO | null }) {
+  const map = useMap();
+  const id = throne?.id;
+  useEffect(() => {
+    if (!throne) return;
+    const size = map.getSize();
+    if (size.x >= 640) return; // wide screens center the card instead
+    const at = map.latLngToContainerPoint([throne.lat, throne.lng]);
+    const want = size.y * 0.2;
+    if (at.y <= size.y * 0.28 && at.y > 30) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    map.panBy([0, at.y - want], { animate: !still });
+    // Only when a different throne is picked, not on every data refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, map]);
+  return null;
+}
+
 function ClickHandler({
   addMode,
   onAddClick,
@@ -110,6 +130,7 @@ export default function RealmMap({
       />
       <YouMarker />
       <RememberView />
+      <KeepSelectedInView throne={flyTarget ? null : thrones.find((x) => x.id === selectedThroneId) ?? null} />
       <ClickHandler addMode={addMode} onAddClick={onMapClick} onBackgroundClick={onBackgroundClick} />
       <FlyToController target={flyTarget} onFlown={onFlown} />
     </MapContainer>
