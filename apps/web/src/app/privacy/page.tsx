@@ -67,7 +67,7 @@ export default function PrivacyPage() {
             rated it. It also shows whether you were there at the time.
           </p>
           <p>
-            <strong>That means your ratings can show where you&rsquo;ve been and when.</strong> Pick a
+            <strong>That means your ratings can show where you&rsquo;ve been and when.</strong>{" "}Pick a
             player name that isn&rsquo;t your real name, and skip any place you&rsquo;d rather keep to
             yourself, like one next to your home.
           </p>
@@ -82,29 +82,29 @@ export default function PrivacyPage() {
           <List
             items={[
               <>
-                <strong>Your Google account number.</strong> When you sign in, Google shares an ID
+                <strong>Your Google account number.</strong>{" "}When you sign in, Google shares an ID
                 number, your name, your email address and your profile picture. We save only the ID
                 number in our database. Your name, email and picture link stay in an encrypted sign-in
                 cookie in your own browser.
               </>,
               <>
-                <strong>Your player profile.</strong> Your player name, House, the date you joined,
+                <strong>Your player profile.</strong>{" "}Your player name, House, the date you joined,
                 your notification choices, your invite code, and any banners you own.
               </>,
               <>
-                <strong>What you do in the game.</strong> Ratings, reviews, photos, restrooms you add
+                <strong>What you do in the game.</strong>{" "}Ratings, reviews, photos, restrooms you add
                 or confirm, reports you send, and the points you earn.
               </>,
               <>
-                <strong>That you&rsquo;re old enough.</strong> We ask for your birth date once, check
+                <strong>That you&rsquo;re old enough.</strong>{" "}We ask for your birth date once, check
                 it, and throw it away. We keep only whether you passed and when.
               </>,
               <>
-                <strong>How the app is working.</strong> How long a rating takes, and whether the
+                <strong>How the app is working.</strong>{" "}How long a rating takes, and whether the
                 restroom finder found you one.
               </>,
               <>
-                <strong>Safety notes.</strong> If something you post gets flagged, we keep a note of
+                <strong>Safety notes.</strong>{" "}If something you post gets flagged, we keep a note of
                 why and what a moderator decided.
               </>,
             ]}
@@ -127,19 +127,19 @@ export default function PrivacyPage() {
           <p>These companies handle some information so the app can work:</p>
           <List
             items={[
-              <><strong>Google</strong> signs you in.</>,
+              <><strong>Google</strong>{" "}signs you in.</>,
               <>
-                <strong>Vercel</strong> runs the website and <strong>Neon</strong> stores the database.
+                <strong>Vercel</strong>{" "}runs the website and <strong>Neon</strong>{" "}stores the database.
                 Like most web hosts, Vercel also sees your internet address.
               </>,
               <>
-                <strong>Anthropic</strong> makes the AI that checks photos and reviews for unsafe
+                <strong>Anthropic</strong>{" "}makes the AI that checks photos and reviews for unsafe
                 content. It can turn down a photo or review on its own, and a person approves every photo
                 before it goes public. If something is flagged, Anthropic also gets your player name and
                 a short summary of your activity.
               </>,
               <>
-                <strong>OpenFreeMap</strong> and <strong>OpenStreetMap</strong> send the map to your
+                <strong>OpenFreeMap</strong>{" "}and <strong>OpenStreetMap</strong>{" "}send the map to your
                 browser, so they can see your internet address and which part of the map you&rsquo;re
                 looking at.
               </>,
@@ -159,7 +159,7 @@ export default function PrivacyPage() {
         <Section title="How long we keep it, and how to delete it">
           <p>
             We keep your information while you have an account. To see it, fix it or delete it, email{" "}
-            <Mail /> from the address you sign in with, and include your player name. We&rsquo;ll take
+            <Mail />{" "}from the address you sign in with, and include your player name. We&rsquo;ll take
             care of it within 30 days.
           </p>
           <p>
@@ -172,7 +172,7 @@ export default function PrivacyPage() {
         <Section title="Age">
           <p>
             You have to be 13 or older to play. If you think a younger child has an account, email{" "}
-            <Mail /> and we&rsquo;ll remove it.
+            <Mail />{" "}and we&rsquo;ll remove it.
           </p>
         </Section>
 
