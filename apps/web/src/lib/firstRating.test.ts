@@ -1,19 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { firstRatingBonus, OPENING_DAY_THRONES, showOpeningDay } from "./firstRating";
+import { OPENING_DAY_THRONES, showOpeningDay } from "./firstRating";
 
-const DAY = 86_400_000;
-const now = 1_800_000_000_000;
 const rating = (throneId: string, authorName = "someone") => ({ throneId, authorName });
-
-describe("firstRatingBonus", () => {
-  it("quotes half for signed-out visitors and accounts under a week old", () => {
-    expect(firstRatingBonus(null, now)).toBe(8);
-    expect(firstRatingBonus(now - DAY, now)).toBe(8);
-  });
-  it("quotes the full bonus after the first week", () => {
-    expect(firstRatingBonus(now - 30 * DAY, now)).toBe(15);
-  });
-});
 
 describe("showOpeningDay", () => {
   it("shows on an empty Realm, signed in or not", () => {

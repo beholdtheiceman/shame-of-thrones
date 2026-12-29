@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { firstRatingBonus, showOpeningDay } from "@/lib/firstRating";
+import { INFLUENCE } from "@sot/core";
+import { showOpeningDay } from "@/lib/firstRating";
 import { useCopy } from "@/lib/copy";
 import { useStore } from "@/lib/store";
-import { useNow } from "@/lib/useNow";
 
 const KEY = "sot-opening-day-closed";
 const subscribe = () => () => {};
@@ -20,7 +20,6 @@ function wasClosed(): boolean {
 export function OpeningDay() {
   const { state } = useStore();
   const t = useCopy();
-  const now = useNow();
   const [justClosed, setJustClosed] = useState(false);
   // Counts as closed while rendering on the server, so it never flashes.
   const closedBefore = useSyncExternalStore(subscribe, wasClosed, () => true);
@@ -36,7 +35,7 @@ export function OpeningDay() {
       <div className="min-w-0 flex-1">
         <h2 className="text-[19px] font-semibold leading-tight text-brass-strong">{t("openingTitle")}</h2>
         <p className="mt-1.5 font-mono text-[19px] leading-[1.1] text-ink">
-          {t("openingBody")} <span className="text-brass-strong">+{firstRatingBonus(state.profile?.joinedAt, now)} {t("bonusInfluence")}</span>.
+          {t("openingBody")} <span className="text-brass-strong">+{INFLUENCE.firstOfNameBonus} {t("bonusInfluence")}</span>.
         </p>
       </div>
       <button

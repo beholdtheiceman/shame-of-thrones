@@ -7,9 +7,8 @@ import { BannerCrest } from "./BannerCrest";
 import { CloseButton } from "./FiefCard";
 import { PixelImg } from "./PixelImg";
 import { KEEP_SPRITE, SHIELD_SPRITE, THRONE_SPRITE } from "@/components/map/sprites";
-import { firstRatingBonus } from "@/lib/firstRating";
 import { useCopy, usePlainSpeech } from "@/lib/copy";
-import { displayTier, scoreBand } from "@sot/core";
+import { displayTier, INFLUENCE, scoreBand } from "@sot/core";
 import { useStore } from "@/lib/store";
 import { haversineMeters } from "@sot/core";
 import { useNow } from "@/lib/useNow";
@@ -179,7 +178,7 @@ export function ThroneSheet({
                 <PixelImg {...(mine ?? KEEP_SPRITE.rated)} />
                 <p className="font-mono text-[19px] leading-[1.1] text-ink">
                   {t("firstSitting")}{" "}
-                  <span className="text-brass-strong">+{firstRatingBonus(state.profile?.joinedAt, now)} {t("bonusInfluence")}</span>.
+                  <span className="text-brass-strong">+{INFLUENCE.firstOfNameBonus} {t("bonusInfluence")}</span>.
                 </p>
               </div>
             )}

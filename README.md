@@ -48,7 +48,7 @@ Peasant"); signing in with Google lets you pledge a House and rate Thrones.
 - **Trust & safety (Phase 1, sub-project 1)** — a COPPA age gate (neutral birthdate
   screen; only a boolean is stored), a required public-access attestation on
   Chart-a-Throne, and non-punitive anti-gaming: new accounts (<7 days) earn 50%
-  Influence, and heuristics (new account, write rate, impossible travel between
+  Influence (the first-rating bonus is always paid in full), and heuristics (new account, write rate, impossible travel between
   verified ratings — computed from throne coordinates only) flag actions to a
   `review_queue` **without blocking them**. An AI triage job (Claude API,
   `TRIAGE_MODEL`, default `claude-haiku-4-5`) annotates each flagged item for the

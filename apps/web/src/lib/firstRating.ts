@@ -1,11 +1,4 @@
-import { INFLUENCE, rampedPoints, type Rating } from "@sot/core";
-
-/** What the first rating at a throne really adds for this player. New accounts
- * earn half for their first week, so quoting the full bonus would overpromise.
- * Signed out counts as new. A trailing House can earn a little more. */
-export function firstRatingBonus(joinedAt: number | null | undefined, now: number): number {
-  return rampedPoints(INFLUENCE.firstOfNameBonus, joinedAt && now > 0 ? now - joinedAt : 0);
-}
+import type { Rating } from "@sot/core";
 
 /** Opening day lasts until this many thrones have been rated. */
 export const OPENING_DAY_THRONES = 10;

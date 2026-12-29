@@ -79,7 +79,9 @@ export async function submitRating(user: UserRow, input: SubmitRatingInput, now 
         accountAgeMs
       ) * multiplier
     );
-    const firstBonus = Math.ceil(rampedPoints(INFLUENCE.firstOfNameBonus, accountAgeMs) * multiplier);
+    // Paid in full even to new accounts: each throne can only give it once, and
+    // on opening day everyone is new.
+    const firstBonus = Math.ceil(INFLUENCE.firstOfNameBonus * multiplier);
     const newEvents = [
       {
         fiefId, houseId: user.houseId, userId: user.id, points: base,
