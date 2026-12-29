@@ -170,7 +170,7 @@ export function ThroneSheet({
               ))}
             </ul>
 
-            {throne.status === "verified" && !everVisited && (
+            {throne.status === "verified" && !everVisited && score === null && (
               <p className="-mt-1 font-mono text-[17px] leading-tight text-ink-soft">{t("unvisitedNote")}</p>
             )}
 
