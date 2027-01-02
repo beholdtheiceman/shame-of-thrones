@@ -14,10 +14,12 @@ export async function sendPushToUser(
   msg: { title: string; body: string; data?: Record<string, unknown> }
 ): Promise<void> {
   try {
-    const tokens = await db
-      .select({ token: pushTokens.token })
+    const rows = await db
+      .select({ token: pushTokens.token, platform: pushTokens.platform })
       .from(pushTokens)
       .where(eq(pushTokens.userId, userId));
+    // Browser alerts live in the same table but don't go through Expo.
+    const tokens = rows.filter((row) => row.platform !== "web");
     if (tokens.length === 0) return;
 
     const messages = tokens.map((row) => ({

@@ -11,6 +11,7 @@ import { useStore } from "@/lib/store";
 import { useNow } from "@/lib/useNow";
 import { SHOP_OPEN } from "@/lib/flags";
 import { BannerCrest } from "@/components/BannerCrest";
+import { PhoneAlerts } from "@/components/PhoneAlerts";
 import type { NotifyPrefsDTO } from "@/lib/api";
 import type { BadgeId, HouseId } from "@sot/core";
 
@@ -230,8 +231,13 @@ export function ProfilePanel() {
         </div>
       </div>
 
+      <Link href="/feedback" className="pixel-btn mt-6 block w-full px-3 py-3.5 text-center font-display text-[12px] leading-relaxed">
+        Send feedback
+      </Link>
+
+      {state.moderator && <PhoneAlerts />}
       {state.moderator && (
-        <div className="mt-6 grid grid-cols-2 gap-2.5">
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
           <Link href="/invites" className="pixel-chip bg-brass py-3 text-center font-mono text-[17px] text-on-brass">
             Invite friends
           </Link>

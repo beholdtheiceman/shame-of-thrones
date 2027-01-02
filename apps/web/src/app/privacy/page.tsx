@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 const CONTACT = "sportlarry@gmail.com";
-const UPDATED = "December 29, 2026";
+const UPDATED = "January 2, 2027";
 
 /* Keep this page true to the code. If you store something new, send data to a
  * new service, or show players something new about each other, change it here
@@ -100,6 +100,10 @@ export default function PrivacyPage() {
                 it, and throw it away. We keep only whether you passed and when.
               </>,
               <>
+                <strong>Feedback you send.</strong>{" "}Your note, your player name, and what phone and
+                browser you use. Only the people running the game can read it.
+              </>,
+              <>
                 <strong>How the app is working.</strong>{" "}How long a rating takes, and whether the
                 restroom finder found you one.
               </>,
@@ -169,7 +173,7 @@ export default function PrivacyPage() {
             care of it within 30 days.
           </p>
           <p>
-            When we delete your account, we delete your profile, ratings, reviews and photos. Restrooms
+            When we delete your account, we delete your profile, ratings, reviews, photos and feedback. Restrooms
             you added stay on the map without your name. Photos the AI finds explicit are erased right
             away. Other rejected photos stay hidden until you ask us to delete them or your account.
           </p>

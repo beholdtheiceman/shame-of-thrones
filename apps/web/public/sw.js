@@ -199,3 +199,28 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// Alerts for moderators: a photo to approve, or new feedback.
+self.addEventListener("push", (event) => {
+  let alert = {};
+  try {
+    alert = event.data ? event.data.json() : {};
+  } catch {
+    // show the generic text below
+  }
+  event.waitUntil(
+    self.registration.showNotification(alert.title || "Shame of Thrones", {
+      body: alert.body || "Something new needs a look.",
+      icon: "/sprites/throne-high.png",
+      data: { link: alert.link },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const link = event.notification.data && event.notification.data.link;
+  // Only ever open our own pages.
+  const path = typeof link === "string" && /^\/(?!\/)/.test(link) ? link : "/";
+  event.waitUntil(self.clients.openWindow(path));
+});

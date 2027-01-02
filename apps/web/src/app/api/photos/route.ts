@@ -3,6 +3,7 @@ import { AgeGateError, requireAgeGate } from "@/lib/server/ageGate";
 import { PhotoError, submitPhoto } from "@/lib/server/photos";
 import { sessionInfo } from "@/lib/server/session";
 import { enforceHardCeiling, RateLimitError } from "@/lib/server/signals";
+import { alertModerators } from "@/lib/server/webAlerts";
 import { requireGoodStanding, StandingError } from "@/lib/server/standing";
 
 export async function POST(req: Request) {
@@ -22,6 +23,13 @@ export async function POST(req: Request) {
     await enforceHardCeiling(info.user.id);
     const bytes = Buffer.from(await file.arrayBuffer());
     const result = await submitPhoto(info.user, { throneId, bytes, contentType: file.type });
+    if (result.status === "pending") {
+      alertModerators({
+        title: "New photo to approve",
+        body: `${info.user.displayName} added a photo.`,
+        link: "/moderation",
+      });
+    }
     return NextResponse.json(result, { status: 201 });
   } catch (e) {
     if (e instanceof AgeGateError) return NextResponse.json({ error: e.code }, { status: e.status });
